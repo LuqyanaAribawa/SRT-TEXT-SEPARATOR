@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SRT-TEXT-SEPARATOR — Split SRT Interaktif</title>
+  <meta name="description" content="Pisah file SRT menjadi beberapa bagian tanpa merusak format (index + timestamp + dialog). Full client-side." />
+
+  <!-- Tailwind CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            ink: '#0b1020',
+            brand: { 500: '#8b5cf6', 600: '#7c3aed' },
+            acc: { 500: '#22c55e', 600: '#16a34a' },
+          },
+          boxShadow: { elev: '0 14px 40px rgba(0,0,0,.35)' }
+        }
+      }
+    }
+  </script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <!-- ZIP & Save -->
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+
+  <style>
+    /* Glass cards */
+    .glass { background: rgba(255,255,255,.78); border: 1px solid rgba(15,23,42,.06); backdrop-filter: blur(8px) }
+    html.dark .glass { background: rgba(15,23,42,.55); border: 1px solid rgba(148,163,184,.16) }
+
+    /* Decorative glows */
+    .bg-orb{
+      position:fixed;inset:-30vmax auto auto -30vmax;width:60vmax;height:60vmax;pointer-events:none;z-index:-1;
+      background:radial-gradient(closest-side,rgba(139,92,246,.28),transparent 70%);filter:blur(60px)
+    }
+    .bg-orb-2{
+      position:fixed;inset:auto -30vmax -30vmax auto;width:60vmax;height:60vmax;pointer-events:none;z-index:-1;
+      background:radial-gradient(closest-side,rgba(34,197,94,.2),transparent 70%);filter:blur(60px)
+    }
+
+    /* Buttons/chips */
+    .btn{display:inline-flex;align-items:center;gap:.5rem;padding:.5rem .875rem;border-radius:.75rem;border:1px solid rgba(15,23,42,.12);font-weight:700;
+      background:linear-gradient(180deg,#f8fbff,#eef3ff);color:#0f172a;transition:filter .15s}
+    .btn:hover{filter:brightness(1.05)}
+    .btn-primary{background:linear-gradient(180deg,rgba(34,197,94,.95),rgba(22,163,74,.95));border-color:transparent;color:#061b11}
+    .btn-ghost{background:transparent}
+    html.dark .btn{background:linear-gradient(180deg,rgba(22,37,68,.95),rgba(14,20,40,.95));border-color:rgba(34,48,83,.6);color:#e6eefc}
+
+    .chip{display:inline-flex;align-items:center;gap:.5rem;padding:.375rem .75rem;border-radius:9999px;border:1px solid rgba(15,23,42,.12);background:#ffffffb3;color:#0f172a;font-size:.875rem}
+    html.dark .chip{border-color:rgba(34,48,83,.55);background:rgba(17,26,48,.35);color:#9fb0d0}
+
+    /* Segmented controls */
+    .seg{display:inline-flex;background:#ffffffb3;border:1px solid rgba(15,23,42,.12);border-radius:12px;padding:4px}
+    .seg button{padding:.375rem .75rem;border-radius:.5rem;font-size:.875rem;color:#0f172a99;transition:background .15s}
+    .seg button.active{background:rgba(139,92,246,.18);color:#0f172a}
+    html.dark .seg{background:rgba(17,26,48,.35);border-color:rgba(34,48,83,.6)}
+    html.dark .seg button{color:#9fb0d0}
+    html.dark .seg button.active{background:rgba(139,92,246,.18);color:#fff}
+
+    /* Dropzone */
+    .drop{border:2px dashed rgba(15,23,42,.25);border-radius:12px;padding:14px;text-align:center;transition:all .15s;color:#334155;background:#ffffffa6}
+    .drop.drag{border-color:#22c55e;color:#16a34a;background:#86efac29}
+    html.dark .drop{border-color:rgba(34,48,83,.7);color:#9fb0d0;background:rgba(17,26,48,.25)}
+
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace}
+    .toast{position:fixed;right:16px;bottom:16px;padding:10px 12px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.35);background:#15294f;border:1px solid #223053;color:#e6eefc;opacity:0;transform:translateY(10px);animation:toast .28s forwards;z-index:60}
+    @keyframes toast{to{opacity:1;transform:translateY(0)}}
+
+    /* Custom select */
+    .select-wrap{position:relative}
+    .select{appearance:none;-webkit-appearance:none;-moz-appearance:none;padding-right:2.25rem}
+    .select-wrap::after{
+      content:'▾'; position:absolute; right:.65rem; top:50%; transform:translateY(-50%); pointer-events:none; font-size:.9rem;
+      color:#334155
+    }
+    html.dark .select-wrap::after{ color:#e6eefc }
+
+    /* Custom file input */
+    .file-hidden{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+    .file-name{font-size:.875rem;color:#334155}
+    html.dark .file-name{color:#9fb0d0}
+
+    /* Focus ring */
+    .focusable:focus-visible{outline:3px solid #8b5cf6; outline-offset:2px; border-radius:10px}
+
+    /* Live regions for a11y */
+    [aria-live]{min-height:1rem}
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 dark:bg-ink dark:text-white">
+  <div class="bg-orb"></div>
+  <div class="bg-orb-2"></div>
+
+  <!-- NAV -->
+  <header class="max-w-6xl mx-auto px-4 pt-6 pb-3">
+    <div class="flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-500 to-acc-500 shadow-elev"></div>
+        <h1 class="text-lg font-extrabold tracking-tight">SRT‑TEXT‑SEPARATOR</h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="themeBtn" class="btn btn-ghost" aria-pressed="false" title="Toggle tema">Tema: Terang</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- HERO -->
+  <section class="max-w-6xl mx-auto px-4">
+    <div class="glass rounded-2xl p-5 shadow-elev">
+      <div class="flex items-center flex-wrap gap-3">
+        <div class="text-sm text-slate-600 dark:text-[#9fb0d0]">Step 1 · Input</div>
+        <div class="w-1 h-1 rounded-full bg-brand-500"></div>
+        <div class="text-sm text-slate-600 dark:text-[#9fb0d0]">Step 2 · Pengaturan</div>
+        <div class="w-1 h-1 rounded-full bg-brand-500"></div>
+        <div class="text-sm text-slate-600 dark:text-[#9fb0d0]">Step 3 · Output</div>
+        <div class="ml-auto">
+          <span class="chip">Format SRT utuh dipertahankan</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN -->
+  <main class="max-w-6xl mx-auto px-4 mt-6 space-y-6">
+
+    <!-- INPUT + SETTINGS -->
+    <div class="grid md:grid-cols-2 gap-6">
+      <!-- INPUT -->
+      <div class="glass rounded-2xl p-5 shadow-elev">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-bold">Input SRT</h2>
+          <div class="flex items-center gap-2 select-wrap">
+            <label for="enc" class="text-sm text-slate-600 dark:text-[#9fb0d0]">Encoding</label>
+            <select id="enc" class="select focusable px-3 py-1.5 rounded-lg bg-white/90 dark:bg-black/30 border border-slate-300 dark:border-[color:rgba(34,48,83,.6)] text-slate-900 dark:text-slate-100">
+              <option value="auto">Auto (BOM/UTF‑8)</option>
+              <option value="utf-8">UTF‑8</option>
+              <option value="utf-16le">UTF‑16 LE</option>
+              <option value="utf-16be">UTF‑16 BE</option>
+              <option value="windows-1252">Windows‑1252</option>
+            </select>
+          </div>
+        </div>
+
+        <label for="input" class="sr-only">Tempel konten SRT</label>
+        <textarea id="input" class="focusable w-full min-h-[220px] rounded-xl bg-white/90 dark:bg-black/30 border border-slate-300 dark:border-[color:rgba(34,48,83,.6)] p-3 mono" placeholder="Tempel konten SRT di sini..."></textarea>
+
+        <div id="drop" class="drop mt-3" role="button" tabindex="0" aria-label="Dropzone">Seret & lepaskan file .srt di sini atau gunakan tombol di bawah</div>
+
+        <div class="flex items-center gap-3 mt-3">
+          <!-- Custom file input -->
+          <input id="file" type="file" accept=".srt,.txt" class="file-hidden" />
+          <label for="file" class="btn focusable">Pilih file…</label>
+          <span id="fileName" class="file-name" aria-live="polite">Belum ada file</span>
+
+          <button id="clearBtn" class="btn btn-ghost focusable">Bersihkan</button>
+        </div>
+
+        <div class="mt-3 flex items-center gap-2">
+          <label for="url" class="sr-only">URL SRT</label>
+          <input id="url" type="text" placeholder="Tempel URL .srt (opsional)" class="focusable flex-1 px-3 py-2 rounded-lg bg-white/90 dark:bg-black/30 border border-slate-300 dark:border-[color:rgba(34,48,83,.6)] text-slate-900 dark:text-slate-100" />
+          <button id="fetchBtn" class="btn focusable">Ambil dari URL</button>
+        </div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div class="glass rounded-2xl p-5 shadow-elev">
+        <h2 class="font-bold mb-3">Pengaturan</h2>
+
+        <div class="mb-3">
+          <div class="text-sm text-slate-600 dark:text-[#9fb0d0] mb-1">Konten</div>
+          <div class="seg" role="tablist" aria-label="Mode konten">
+            <button id="cmSrt" class="active focusable" role="tab" aria-selected="true">SRT utuh</button>
+            <button id="cmDlg" class="focusable" role="tab" aria-selected="false">Dialog saja</button>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <div class="text-sm text-slate-600 dark:text-[#9fb0d0] mb-1">Metode Pembagian</div>
+          <div class="seg" role="tablist" aria-label="Metode pembagian">
+            <button id="modeN" class="active focusable" role="tab" aria-selected="true">N bagian (karakter)</button>
+            <button id="modeMax" class="focusable" role="tab" aria-selected="false">Maks karakter/bagian</button>
+            <button id="modeBlocks" class="focusable" role="tab" aria-selected="false">N bagian (jumlah blok)</button>
+          </div>
+          <div class="mt-3 grid grid-cols-2 gap-3">
+            <label class="text-sm" for="parts">N bagian
+              <input id="parts" type="number" min="1" value="10" class="focusable w-full mt-1 px-3 py-2 rounded-lg bg-white/90 dark:bg-black/30 border border-slate-300 dark:border-[color:rgba(34,48,83,.6)] text-slate-900 dark:text-slate-100" />
+            </label>
+            <label class="text-sm" for="maxChars">Maks karakter/bagian
+              <input id="maxChars" type="number" min="1" value="8000" class="focusable w-full mt-1 px-3 py-2 rounded-lg bg-white/90 dark:bg-black/30 border border-slate-300 dark:border-[color:rgba(34,48,83,.6)] text-slate-900 dark:text-slate-100" />
+            </label>
+          </div>
+        </div>
+
+        <div id="srtOpts" class="mb-3">
+          <div class="text-sm text-slate-600 dark:text-[#9fb0d0] mb-1">Opsi SRT</div>
+          <div class="flex items-center gap-4 flex-wrap">
+            <label class="inline-flex items-center gap-2">
+              <input id="reindex" type="checkbox" class="scale-110 focusable" />
+              <span>Reindex per bagian (opsional)</span>
+            </label>
+            <label class="inline-flex items-center gap-2 select-wrap">
+              <span>Line ending</span>
+              <select id="eol" class="select focusable px-3 py-1.5 rounded-lg bg-white/90 dark:bg-black/30 border border-slate-300 dark:border-[color:rgba(34,48,83,.6)] text-slate-900 dark:text-slate-100">
+                <option value="preserve">Preserve</option>
+                <option value="lf">LF (Unix)</option>
+                <option value="crlf">CRLF (Windows)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="mb-1">
+          <div class="text-sm text-slate-600 dark:text-[#9fb0d0] mb-1">Ekspor</div>
+          <div class="grid grid-cols-2 gap-3">
+            <label class="text-sm" for="prefix">Nama file
+              <input id="prefix" type="text" value="bagian" class="focusable w-full mt-1 px-3 py-2 rounded-lg bg-white/90 dark:bg-black/30 border border-slate-300 dark:border-[color:rgba(34,48,83,.6)] text-slate-900 dark:text-slate-100" />
+            </label>
+            <label class="text-sm" for="padlen">Padding digit
+              <input id="padlen" type="number" min="1" value="2" class="focusable w-full mt-1 px-3 py-2 rounded-lg bg-white/90 dark:bg-black/30 border border-slate-300 dark:border-[color:rgba(34,48,83,.6)] text-slate-900 dark:text-slate-100" />
+            </label>
+          </div>
+        </div>
+
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+          <span class="chip" id="chipChars">0 char</span>
+          <span class="chip" id="chipWords">0 kata</span>
+          <span class="chip" id="chipLines">0 baris</span>
+          <span class="chip" id="chipBlocks">0 blok</span>
+        </div>
+
+        <details id="warnBox" class="mt-3 hidden">
+          <summary class="cursor-pointer text-amber-600 dark:text-yellow-400">Lihat peringatan validasi</summary>
+          <div id="warns" class="text-sm text-slate-600 dark:text-[#9fb0d0] mt-1"></div>
+        </details>
+      </div>
+    </div>
+
+    <!-- INFO + GRAFIK -->
+    <div class="glass rounded-2xl p-5 shadow-elev">
+      <div class="flex items-center gap-3">
+        <div class="text-sm text-slate-600 dark:text-[#9fb0d0]">
+          <div id="infoText" aria-live="polite">Siap memproses.</div>
+          <div id="noteText" class="text-xs mt-1 text-amber-700 dark:text-yellow-400" aria-live="polite"></div>
+        </div>
+        <div class="ml-auto flex items-center gap-2">
+          <button id="copyAll" class="btn focusable">Salin semua</button>
+          <button id="zipAll" class="btn btn-primary focusable">Unduh semua (.zip)</button>
+        </div>
+      </div>
+      <div class="mt-4 grid md:grid-cols-3 gap-4">
+        <div class="md:col-span-2">
+          <canvas id="chart" class="w-full h-48"></canvas>
+        </div>
+        <div class="rounded-xl border border-slate-200 dark:border-[color:rgba(34,48,83,.6)] bg-white/80 dark:bg-black/20 p-3">
+          <div class="text-sm text-slate-600 dark:text-[#9fb0d0] mb-2">Ringkasan</div>
+          <ul id="summary" class="space-y-1 text-sm"></ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- HASIL -->
+    <div id="results" class="grid md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+
+    <!-- Sticky bar -->
+    <div class="max-w-6xl mx-auto sticky bottom-2 z-40">
+      <div class="glass rounded-xl p-3 mx-4 flex items-center gap-2">
+        <div class="text-sm text-slate-600 dark:text-[#9fb0d0]">Aksi cepat</div>
+        <div class="flex items-center gap-2 ml-auto">
+          <button id="copyAll2" class="btn focusable">Salin semua</button>
+          <button id="zipAll2" class="btn btn-primary focusable">Unduh semua (.zip)</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- TOAST -->
+  <div id="toastRoot" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    // ======= STATE =======
+    const state = {
+      raw: '',
+      contentMode: 'srtFull',
+      splitMode: 'nPartsChars',
+      parts: 10,
+      maxChars: 8000,
+      reindex: false,
+      lineEnding: 'preserve',
+      enc: 'auto',
+      prefix: 'bagian',
+      padLen: 2,
+      theme: 'light' // default terang
+    }
+
+    // ======= ELEMENTS =======
+    const $ = s => document.querySelector(s)
+    const inputEl = $('#input'), fileEl = $('#file'), fileNameEl = $('#fileName'), encEl = $('#enc'), dropEl = $('#drop'), clearBtn = $('#clearBtn')
+    const urlEl = $('#url'), fetchBtn = $('#fetchBtn')
+    const cmSrt = $('#cmSrt'), cmDlg = $('#cmDlg')
+    const modeN = $('#modeN'), modeMax = $('#modeMax'), modeBlocks = $('#modeBlocks')
+    const partsEl = $('#parts'), maxCharsEl = $('#maxChars'), reindexEl = $('#reindex'), eolEl = $('#eol')
+    const prefixEl = $('#prefix'), padlenEl = $('#padlen')
+    const chipChars = $('#chipChars'), chipWords = $('#chipWords'), chipLines = $('#chipLines'), chipBlocks = $('#chipBlocks')
+    const warnBox = $('#warnBox'), warnsEl = $('#warns'), infoText = $('#infoText'), noteText = $('#noteText')
+    const resultsEl = $('#results'), chartEl = $('#chart'), summaryEl = $('#summary')
+    const copyAll = $('#copyAll'), copyAll2 = $('#copyAll2'), zipAll = $('#zipAll'), zipAll2 = $('#zipAll2')
+    const themeBtn = $('#themeBtn'), toastRoot = $('#toastRoot')
+
+    // ======= INIT =======
+    try { const saved = JSON.parse(localStorage.getItem('sts-final') || 'null'); if (saved) Object.assign(state, saved) } catch {}
+    applyStateToUI()
+    safeRenderAll()
+
+    function saveState(){ localStorage.setItem('sts-final', JSON.stringify(state)) }
+    function applyStateToUI(){
+      inputEl.value = state.raw
+      encEl.value = state.enc
+      partsEl.value = String(state.parts)
+      maxCharsEl.value = String(state.maxChars)
+      reindexEl.checked = state.reindex
+      eolEl.value = state.lineEnding
+      prefixEl.value = state.prefix
+      padlenEl.value = String(state.padLen)
+      document.documentElement.classList.toggle('dark', state.theme === 'dark')
+      themeBtn.textContent = 'Tema: ' + (state.theme === 'dark' ? 'Gelap' : 'Terang')
+      themeBtn.setAttribute('aria-pressed', String(state.theme === 'dark'))
+      setSeg(cmSrt, state.contentMode === 'srtFull', [cmDlg])
+      setSeg(modeN, state.splitMode === 'nPartsChars', [modeMax, modeBlocks])
+    }
+    function setSeg(activeBtn, isActive, others = []){
+      if (isActive){ activeBtn.classList.add('active'); activeBtn.setAttribute('aria-selected','true') }
+      else { activeBtn.classList.remove('active'); activeBtn.setAttribute('aria-selected','false') }
+      others.forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected','false') })
+    }
+
+    // ======= EVENTS =======
+    inputEl.addEventListener('input', () => { state.raw = inputEl.value; saveState(); safeRenderAll() })
+    encEl.addEventListener('change', () => { state.enc = encEl.value; saveState() })
+    clearBtn.addEventListener('click', () => { state.raw=''; fileNameEl.textContent='Belum ada file'; saveState(); safeRenderAll(); toast('Dibersihkan') })
+    cmSrt.addEventListener('click', () => { state.contentMode='srtFull'; setSeg(cmSrt,true,[cmDlg]); saveState(); safeRenderAll() })
+    cmDlg.addEventListener('click', () => { state.contentMode='dialogOnly'; setSeg(cmDlg,true,[cmSrt]); saveState(); safeRenderAll() })
+    modeN.addEventListener('click', () => { state.splitMode='nPartsChars'; setSeg(modeN,true,[modeMax,modeBlocks]); saveState(); safeRenderAll() })
+    modeMax.addEventListener('click', () => { state.splitMode='maxChars'; setSeg(modeMax,true,[modeN,modeBlocks]); saveState(); safeRenderAll() })
+    modeBlocks.addEventListener('click', () => { state.splitMode='nPartsBlocks'; setSeg(modeBlocks,true,[modeN,modeMax]); saveState(); safeRenderAll() })
+    partsEl.addEventListener('change', () => { state.parts=Math.max(1,parseInt(partsEl.value||'1',10)); saveState(); safeRenderAll() })
+    maxCharsEl.addEventListener('change', () => { state.maxChars=Math.max(1,parseInt(maxCharsEl.value||'1',10)); saveState(); safeRenderAll() })
+    reindexEl.addEventListener('change', () => { state.reindex=reindexEl.checked; saveState(); safeRenderAll() })
+    eolEl.addEventListener('change', () => { state.lineEnding=eolEl.value; saveState(); safeRenderAll() })
+    prefixEl.addEventListener('input', () => { state.prefix=prefixEl.value; saveState() })
+    padlenEl.addEventListener('change', () => { state.padLen=Math.max(1,parseInt(padlenEl.value||'2',10)); saveState() })
+    copyAll.addEventListener('click', copyAllAction)
+    copyAll2.addEventListener('click', copyAllAction)
+    zipAll.addEventListener('click', zipAllAction)
+    zipAll2.addEventListener('click', zipAllAction)
+    themeBtn.addEventListener('click', () => { state.theme = state.theme==='dark' ? 'light' : 'dark'; applyStateToUI(); saveState(); safeRenderAll() })
+
+    // File + DnD
+    fileEl.addEventListener('change', async e => {
+      const f = e.target.files?.[0]; if (!f) return
+      state.raw = await readFileWithEncoding(f, state.enc); fileNameEl.textContent = f.name; saveState(); safeRenderAll()
+    })
+    dropEl.addEventListener('dragover', e => { e.preventDefault(); dropEl.classList.add('drag') })
+    dropEl.addEventListener('dragleave', e => { e.preventDefault(); dropEl.classList.remove('drag') })
+    dropEl.addEventListener('drop', async e => {
+      e.preventDefault(); dropEl.classList.remove('drag')
+      const f = e.dataTransfer?.files?.[0]; if (!f) return
+      state.raw = await readFileWithEncoding(f, state.enc); fileNameEl.textContent = f.name; saveState(); safeRenderAll()
+    })
+    dropEl.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileEl.click() }
+    })
+    fetchBtn.addEventListener('click', async () => {
+      const url = urlEl.value.trim(); if (!url) return
+      await importFromURL(url)
+    })
+
+    // ======= UTIL INTI =======
+    const charLen = s => [...s].length
+    const detectEOL = s => s.includes('\r\n') ? '\r\n' : '\n'
+    const timeRe = /\b(\d{1,2}):(\d{2}):(\d{2})[.,](\d{3})\s*-->\s*(\d{1,2}):(\d{2}):(\d{2})[.,](\d{3})\b/
+    const sanitizePrefix = s => (s || 'bagian').replace(/[^\w\-]+/g, '-').replace(/-+/g,'-').replace(/^[-_]+|[-_]+$/g,'') || 'bagian'
+
+    function tokenizeSrtRaw(raw) {
+      const parts = raw.split(/(\r?\n\r?\n+)/)
+      const items = []
+      for (let i=0;i<parts.length;i+=2){
+        const content = parts[i] ?? ''
+        const sep = parts[i+1] ?? ''
+        if (content.length===0 && sep.length===0) continue
+        items.push({content, sep})
+      }
+      const eol = detectEOL(raw)
+      return { items, eol }
+    }
+    function joinItems(items, includeTrailingSep=false) {
+      if (!items.length) return ''
+      let out = ''
+      for (let i=0;i<items.length;i++){
+        const it = items[i], last = i===items.length-1
+        out += it.content
+        if (!last) out += it.sep
+        else if (includeTrailingSep) out += it.sep
+      }
+      return out
+    }
+    function itemLen(it){ return charLen(it.content)+charLen(it.sep) }
+    function totalLen(items){ return items.reduce((a,b)=>a+itemLen(b),0) }
+    function convertEOL(s, to, preferred){
+      if (to==='preserve') return s
+      const target = to==='lf' ? '\n' : '\r\n'
+      const lf = s.replace(/\r\n/g,'\n')
+      return lf.replace(/\n/g,target)
+    }
+    function toMs(h,m,s,ms){ return parseInt(h)*3600000 + parseInt(m)*60000 + parseInt(s)*1000 + parseInt(ms) }
+    function parseBlockMeta(block){
+      const m = block.match(timeRe)
+      if (!m) return { startMs: undefined, endMs: undefined }
+      return { startMs: toMs(m[1],m[2],m[3],m[4]), endMs: toMs(m[5],m[6],m[7],m[8]) }
+    }
+    function formatMs(ms){
+      if (ms==null) return ''
+      const hh = Math.floor(ms/3600000), mm = Math.floor((ms%3600000)/60000), ss = Math.floor((ms%60000)/1000), mmm = ms%1000
+      const pad=(n,w=2)=>String(n).padStart(w,'0')
+      return `${pad(hh)}:${pad(mm)}:${pad(ss)},${pad(mmm,3)}`
+    }
+    function reindexItems(items,start=1){
+      let idx=start
+      return items.map((it,i)=>{
+        let content = it.content
+        const hasBOM = i===0 && content.charCodeAt(0)===0xfeff
+        if (hasBOM) content = content.slice(1)
+        const eol = content.includes('\r\n')?'\r\n':'\n'
+        const lines = content.split(/\r?\n/)
+        let first=0; while(first<lines.length && lines[first].trim()==='') first++
+        if (first<lines.length){
+          const m = lines[first].match(/^(\s*)\d+(\s*)$/)
+          if (m){ lines[first] = `${m[1]}${idx}${m[2]}`; idx++
+            let rebuilt = lines.join(eol); if (hasBOM) rebuilt = '\ufeff'+rebuilt
+            return {content:rebuilt, sep:it.sep}
+          }
+        }
+        if (hasBOM) content = '\ufeff'+content
+        return {content, sep:it.sep}
+      })
+    }
+    function extractDialogText(raw){
+      const lines = raw.split(/\r?\n/), out=[]
+      for(const line of lines){
+        const t=line.trim()
+        if (!t){ out.push(''); continue }
+        if (/^\d+$/.test(t)) continue
+        if (timeRe.test(t)) continue
+        out.push(line)
+      }
+      return out.join('\n').replace(/\n{3,}/g,'\n\n')
+    }
+    function countStats(text){
+      const chars = charLen(text), lines = text.split(/\r?\n/).length, words = (text.match(/[^\s]+/g)||[]).length
+      return { chars, lines, words }
+    }
+    function validateSrt(items){
+      const warns=[]
+      items.forEach((it,i)=>{
+        const lines = it.content.split(/\r?\n/)
+        let first=0; while(first<lines.length && lines[first].trim()==='') first++
+        if (first>=lines.length){ warns.push({block:i+1,msg:'Blok kosong'}); return }
+        if (!/^\s*\d+\s*$/.test(lines[first])) warns.push({block:i+1,msg:'Baris indeks tidak valid'})
+        const timeLine = lines[first+1]
+        if (!timeLine || !timeRe.test(timeLine)) warns.push({block:i+1,msg:'Baris timestamp tidak valid'})
+        else {
+          const m = timeLine.match(timeRe)
+          const s = toMs(m[1],m[2],m[3],m[4]), e=toMs(m[5],m[6],m[7],m[8])
+          if (e<s) warns.push({block:i+1,msg:'End time < start time'})
+        }
+      })
+      return warns
+    }
+
+    // Splitters (tanpa memotong blok SRT)
+    function splitRawIntoNParts(items, parts){
+      parts = Math.max(1, parts)
+      if (!items.length) return Array.from({length:parts},()=>[])
+      const total = totalLen(items)
+      const target = Math.floor(total/parts)
+      const buckets=[]; let i=0
+      for(let p=0;p<parts;p++){
+        const bucket=[]; let acc=0
+        if (p===parts-1){ while(i<items.length) bucket.push(items[i++]) }
+        else{
+          while(i<items.length){
+            const next = itemLen(items[i])
+            if (acc===0 || (acc+next)<=target){ bucket.push(items[i++]); acc+=next }
+            else break
+          }
+        }
+        buckets.push(bucket)
+      }
+      return buckets
+    }
+    function splitRawByMaxChars(items, maxChars){
+      maxChars = Math.max(1, maxChars)
+      const buckets=[]; let bucket=[], acc=0
+      const push=()=>{ buckets.push(bucket); bucket=[]; acc=0 }
+      for(const it of items){
+        const len=itemLen(it)
+        if (acc===0 && len>maxChars){ buckets.push([it]); continue }
+        if (acc+len<=maxChars){ bucket.push(it); acc+=len }
+        else { push(); bucket.push(it); acc=len }
+      }
+      if (bucket.length) push()
+      return buckets
+    }
+    function splitRawByBlockCount(items, parts){
+      parts = Math.max(1, parts)
+      const n = items.length
+      const base = Math.floor(n/parts)
+      const rem = n%parts
+      const buckets=[]
+      let i=0
+      for(let p=0;p<parts;p++){
+        const take = base + (p===parts-1 ? rem : 0)
+        buckets.push(items.slice(i,i+take)); i+=take
+      }
+      return buckets
+    }
+    // Dialog-only
+    function splitTextIntoNParts(text, parts){
+      parts = Math.max(1, parts)
+      const arr=[...text], total=arr.length
+      const base=Math.floor(total/parts), rem=total%parts
+      const out=[]; let idx=0
+      for(let i=0;i<parts;i++){ const len=base+(i===parts-1?rem:0); out.push(arr.slice(idx,idx+len).join('')); idx+=len }
+      return out
+    }
+    function splitTextByMaxChars(text, maxChars){
+      maxChars=Math.max(1,maxChars)
+      const arr=[...text], out=[]
+      for(let i=0;i<arr.length;i+=maxChars) out.push(arr.slice(i,i+maxChars).join(''))
+      return out
+    }
+
+    async function readFileWithEncoding(file, enc){
+      const buf = await file.arrayBuffer()
+      return decodeBuffer(buf, enc)
+    }
+    async function importFromURL(url){
+      try{
+        const res = await fetch(url, { mode: 'cors' })
+        if (!res.ok) throw new Error('Gagal fetch: ' + res.status)
+        const buf = await res.arrayBuffer()
+        state.raw = decodeBuffer(buf, state.enc)
+        saveState(); safeRenderAll(); toast('Berhasil ambil dari URL')
+      } catch (e){
+        console.error(e)
+        toast('Gagal ambil dari URL (CORS atau URL salah)')
+      }
+    }
+    function decodeBuffer(buf, enc){
+      if (enc==='auto'){
+        const b = new Uint8Array(buf)
+        if (b.length>=3 && b[0]===0xef && b[1]===0xbb && b[2]===0xbf) return new TextDecoder('utf-8').decode(buf)
+        if (b.length>=2 && b[0]===0xff && b[1]===0xfe) return new TextDecoder('utf-16le').decode(buf)
+        if (b.length>=2 && b[0]===0xfe && b[1]===0xff) return new TextDecoder('utf-16be').decode(buf)
+        try { return new TextDecoder('utf-8',{fatal:false}).decode(buf) } catch { return new TextDecoder().decode(buf) }
+      } else {
+        try { return new TextDecoder(enc,{fatal:false}).decode(buf) } catch { return new TextDecoder().decode(buf) }
+      }
+    }
+    function toast(msg){
+      const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg
+      toastRoot.appendChild(el); setTimeout(()=>el.remove(),1400)
+    }
+
+    // ======= RENDER (dengan guard) =======
+    function safeRenderAll(){
+      try { renderAll() }
+      catch (e) { console.error(e); toast('Terjadi error saat render. Cek konsol.'); }
+    }
+    function renderAll(){
+      renderStatsAndWarnings()
+      const { chunks, info, meta, eolOut, blocksCount } = computeResults()
+      infoText.textContent = info
+      renderNote(blocksCount)
+      renderSummary(meta)
+      renderChart(meta)
+      renderResults(chunks, meta, eolOut)
+    }
+    function renderNote(blocksCount){
+      noteText.textContent = ''
+      if (state.contentMode === 'srtFull' && (state.splitMode === 'nPartsChars' || state.splitMode === 'nPartsBlocks')) {
+        if (state.parts > Math.max(1, blocksCount)) {
+          noteText.textContent = 'Catatan: N bagian melebihi jumlah blok. Beberapa bagian akan kosong (ini normal).'
+        }
+      }
+    }
+    function renderStatsAndWarnings(){
+      const raw = state.raw || ''
+      if (!raw.trim()){
+        chipChars.textContent = '0 char'; chipWords.textContent = '0 kata'; chipLines.textContent = '0 baris'; chipBlocks.textContent = '0 blok'
+        warnBox.classList.add('hidden'); warnsEl.textContent = ''; infoText.textContent = 'Siap memproses.'; return
+      }
+      if (state.contentMode==='srtFull'){
+        const { items } = tokenizeSrtRaw(raw)
+        const fullText = joinItems(items, true)
+        const s = countStats(fullText)
+        chipChars.textContent = s.chars + ' char'
+        chipWords.textContent = s.words + ' kata'
+        chipLines.textContent = s.lines + ' baris'
+        chipBlocks.textContent = items.length + ' blok'
+        const warns = validateSrt(items)
+        if (warns.length){
+          warnBox.classList.remove('hidden')
+          warnsEl.textContent = warns.slice(0,5).map(w => `Blok ${w.block}: ${w.msg}`).join(' • ') + (warns.length>5 ? ' • ...' : '')
+        } else { warnBox.classList.add('hidden'); warnsEl.textContent='' }
+      } else {
+        const text = extractDialogText(raw)
+        const s = countStats(text)
+        chipChars.textContent = s.chars + ' char'
+        chipWords.textContent = s.words + ' kata'
+        chipLines.textContent = s.lines + ' baris'
+        chipBlocks.textContent = (text.split(/\r?\n\r?\n+/).filter(Boolean).length) + ' paragraf'
+        warnBox.classList.add('hidden'); warnsEl.textContent=''
+      }
+    }
+    function computeResults(){
+      const raw = state.raw || ''
+      let chunks=[], info='', meta=[], eolOut='\n', blocksCount=0
+      if (!raw.trim()) return { chunks, info, meta, eolOut, blocksCount }
+      if (state.contentMode==='srtFull'){
+        const { items } = tokenizeSrtRaw(raw)
+        blocksCount = items.length
+        const fullText = joinItems(items, true)
+        const totalChars = charLen(fullText)
+        let groups=[]
+        if (state.splitMode==='nPartsChars') groups = splitRawIntoNParts(items, state.parts)
+        else if (state.splitMode==='maxChars') groups = splitRawByMaxChars(items, state.maxChars)
+        else groups = splitRawByBlockCount(items, state.parts)
+        const groupsAfter = state.reindex ? groups.map(g=>reindexItems(g,1)) : groups
+        const chunksRaw = groupsAfter.map(g=>joinItems(g,false))
+        eolOut = state.lineEnding==='preserve' ? (detectEOL(fullText)) : (state.lineEnding==='lf' ? '\n' : '\r\n')
+        chunks = chunksRaw.map(c=>convertEOL(c, state.lineEnding, eolOut))
+        meta = groups.map(g=>{
+          const chars = charLen(joinItems(g,false)); const blocks = g.length
+          let start, end
+          for (const it of g){ const m=parseBlockMeta(it.content); if (m.startMs!=null){ start=formatMs(m.startMs); break } }
+          for (let i=g.length-1;i>=0;i--){ const m=parseBlockMeta(g[i].content); if (m.endMs!=null){ end=formatMs(m.endMs); break } }
+          return { chars, blocks, start, end }
+        })
+        if (state.splitMode==='nPartsChars'){
+          const base=Math.floor(totalChars/Math.max(1,state.parts)), rem=totalChars%Math.max(1,state.parts)
+          info = `Total ${totalChars} karakter • Target ≈ ${base} + sisa ${rem} (tanpa memotong blok).`
+        } else if (state.splitMode==='maxChars'){
+          info = `Total ${totalChars} karakter • Maks ${state.maxChars} karakter/bagian (blok panjang dibiarkan utuh).`
+        } else {
+          const totalBlocks = items.length, baseB=Math.floor(totalBlocks/Math.max(1,state.parts)), remB=totalBlocks%Math.max(1,state.parts)
+          info = `Total ${totalBlocks} blok • ≈ ${baseB} blok/bagian + sisa ${remB}.`
+        }
+      } else {
+        const text = extractDialogText(raw)
+        if (!text.trim()) return { chunks:[], info:'', meta:[], eolOut:'\n', blocksCount:0 }
+        if (state.splitMode==='nPartsChars') chunks = splitTextIntoNParts(text, state.parts)
+        else if (state.splitMode==='maxChars') chunks = splitTextByMaxChars(text, state.maxChars)
+        else {
+          const blocks = text.split(/\r?\n\r?\n+/).filter(Boolean)
+          const base = Math.floor(blocks.length/Math.max(1,state.parts)), rem = blocks.length%Math.max(1,state.parts)
+          const groups=[]; let i=0
+          for(let p=0;p<state.parts;p++){ const take = base + (p===state.parts-1?rem:0); groups.push(blocks.slice(i,i+take)); i+=take }
+          chunks = groups.map(g=>g.join('\n\n'))
+        }
+        const totalChars = charLen(text), base=Math.floor(totalChars/Math.max(1,state.parts)), rem=totalChars%Math.max(1,state.parts)
+        info = state.splitMode==='maxChars' ? `Total ${totalChars} karakter • Maks ${state.maxChars} karakter/bagian.` : `Total ${totalChars} karakter • Target ≈ ${base} + sisa ${rem}.`
+        meta = chunks.map(c=>({ chars: charLen(c) })); eolOut = '\n'
+      }
+      return { chunks, info, meta, eolOut, blocksCount }
+    }
+    function renderSummary(meta){
+      summaryEl.innerHTML = ''
+      if (!meta || !meta.length){ summaryEl.innerHTML = '<li class="text-slate-600 dark:text-[#9fb0d0]">Belum ada bagian.</li>'; return }
+      meta.forEach((m, i) => {
+        const li = document.createElement('li')
+        li.innerHTML = `<span class="text-slate-900 dark:text-white font-semibold">Bagian ${i+1}</span> • ${m.chars ?? 0} char${m.blocks!=null ? ' • ' + m.blocks + ' blok' : ''}${(m.start||m.end)?' • '+(m.start||'')+' → '+(m.end||''):''}`
+        summaryEl.appendChild(li)
+      })
+    }
+    function renderChart(meta){
+      try {
+        const labels = meta.map((_,i)=>'Bagian '+(i+1))
+        const data = meta.map(m=>m.chars||0)
+        const ctx = chartEl.getContext('2d')
+        if (window._chart) { window._chart.destroy() }
+        if (!data.length) return
+        const isDark = document.documentElement.classList.contains('dark')
+        const gridColor = isDark ? 'rgba(148,163,184,.18)' : 'rgba(15,23,42,.08)'
+        const tickColor = isDark ? '#9fb0d0' : '#334155'
+        window._chart = new Chart(ctx, {
+          type: 'bar',
+          data: { labels, datasets: [{ label: 'Karakter', data, borderRadius: 6, backgroundColor: 'rgba(139,92,246,.55)', hoverBackgroundColor: 'rgba(139,92,246,.8)' }] },
+          options: {
+            responsive: true, plugins: { legend: { display:false } },
+            scales: {
+              x: { grid: { color: gridColor }, ticks: { color: tickColor } },
+              y: { grid: { color: gridColor }, ticks: { color: tickColor } }
+            }
+          }
+        })
+      } catch (e) {
+        console.error('Chart error', e)
+      }
+    }
+    function renderResults(chunks, meta, eolOut){
+      resultsEl.innerHTML = ''
+      if (!chunks.length) return
+      const pad = (n, w) => String(n).padStart(w, '0')
+      const width = Math.max(state.padLen, String(chunks.length).length)
+      const prefixSafe = sanitizePrefix(state.prefix)
+      chunks.forEach((chunk, i) => {
+        const m = meta[i] || {}
+        const card = document.createElement('div')
+        card.className = 'rounded-2xl p-0 overflow-hidden shadow-elev border border-slate-200 dark:border-[color:rgba(34,48,83,.65)] bg-white/90 dark:bg-black/30'
+        card.innerHTML = `
+          <div class="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-violet-200/50 to-emerald-200/40 dark:from-[rgba(139,92,246,.18)] dark:to-[rgba(34,197,94,.12)] border-b border-slate-200 dark:border-[color:rgba(34,48,83,.6)]">
+            <div class="flex items-center gap-2">
+              <div class="font-bold text-slate-900 dark:text-white">Bagian ${i+1}</div>
+              <div class="text-sm text-slate-600 dark:text-[#9fb0d0]">• ${m.chars||0} char ${m.blocks!=null?`• ${m.blocks} blok`:''} ${(m.start||m.end)?`• ${m.start||''} → ${m.end||''}`:''}</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button class="btn focusable copy">Salin</button>
+              <a class="btn btn-ghost focusable dl" download="${prefixSafe}-${pad(i+1,width)}.${state.contentMode==='srtFull'?'srt':'txt'}">Unduh</a>
+            </div>
+          </div>
+          <textarea class="mono w-full min-h-[160px] bg-transparent p-3 text-slate-900 dark:text-white" readonly></textarea>
+        `
+        const ta = card.querySelector('textarea'); ta.value = chunk
+        const copyBtn = card.querySelector('.copy'); copyBtn.addEventListener('click', async ()=>{ await navigator.clipboard.writeText(ta.value); toast('Tersalin') })
+        const dl = card.querySelector('.dl'); dl.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(chunk)
+        resultsEl.appendChild(card)
+      })
+    }
+    function copyAllAction(){
+      const { chunks, eolOut } = computeResults()
+      if (!chunks.length) return
+      const joiner = eolOut + eolOut + '---' + eolOut + eolOut
+      navigator.clipboard.writeText(chunks.join(joiner))
+      toast('Tersalin semua')
+    }
+    async function zipAllAction(){
+      const { chunks } = computeResults()
+      if (!chunks.length) return
+      const zip = new JSZip()
+      const width = Math.max(state.padLen, String(chunks.length).length)
+      const prefixSafe = sanitizePrefix(state.prefix)
+      chunks.forEach((c,i)=>{
+        const name = `${prefixSafe}-${String(i+1).padStart(width,'0')}.${state.contentMode==='srtFull'?'srt':'txt'}`
+        zip.file(name, c)
+      })
+      const blob = await zip.generateAsync({ type: 'blob' })
+      saveAs(blob, 'srt-split.zip')
+    }
+  </script>
+</body>
+</html>
