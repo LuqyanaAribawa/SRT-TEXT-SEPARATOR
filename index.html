@@ -3,9 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>SRT-TEXT-SEPARATOR — Split SRT Interaktif</title>
-  <meta name="description" content="Pisah file SRT menjadi beberapa bagian tanpa merusak format (index + timestamp + dialog). Full client-side." />
-
+  <title>SRT Master Pro — Complete SRT Tools Suite</title>
+  <meta name="description" content="Professional SRT subtitle editor with synchronization, split, merge, validation, and translation features." />
   <!-- Tailwind CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -14,755 +13,2590 @@
       theme: {
         extend: {
           colors: {
-            ink: '#0b1020',
-            brand: { 500: '#8b5cf6', 600: '#7c3aed' },
-            acc: { 500: '#22c55e', 600: '#16a34a' },
+            primary: { 
+              50: '#f0f9ff', 100: '#e0f2fe', 200: '#bae6fd', 300: '#7dd3fc',
+              400: '#38bdf8', 500: '#0ea5e9', 600: '#0284c7', 700: '#0369a1',
+              800: '#075985', 900: '#0c4a6e', 950: '#082f49'
+            },
+            accent: { 
+              50: '#f0fdf4', 100: '#dcfce7', 200: '#bbf7d0', 300: '#86efac',
+              400: '#4ade80', 500: '#22c55e', 600: '#16a34a', 700: '#15803d',
+              800: '#166534', 900: '#14532d', 950: '#052e16'
+            }
           },
-          boxShadow: { elev: '0 14px 40px rgba(0,0,0,.35)' }
+          animation: {
+            'float': 'float 6s ease-in-out infinite',
+            'pulse-slow': 'pulse 3s ease-in-out infinite',
+            'slide-up': 'slideUp 0.3s ease-out',
+            'slide-down': 'slideDown 0.3s ease-out',
+            'fade-in': 'fadeIn 0.5s ease-out',
+            'bounce-in': 'bounceIn 0.5s ease-out'
+          },
+          keyframes: {
+            float: {
+              '0%, 100%': { transform: 'translateY(0)' },
+              '50%': { transform: 'translateY(-10px)' }
+            },
+            slideUp: {
+              '0%': { transform: 'translateY(20px)', opacity: '0' },
+              '100%': { transform: 'translateY(0)', opacity: '1' }
+            },
+            slideDown: {
+              '0%': { transform: 'translateY(-20px)', opacity: '0' },
+              '100%': { transform: 'translateY(0)', opacity: '1' }
+            },
+            fadeIn: {
+              '0%': { opacity: '0' },
+              '100%': { opacity: '1' }
+            },
+            bounceIn: {
+              '0%': { transform: 'scale(0.95)', opacity: '0' },
+              '60%': { transform: 'scale(1.02)', opacity: '1' },
+              '100%': { transform: 'scale(1)', opacity: '1' }
+            }
+          }
         }
       }
     }
   </script>
-
-  <!-- Chart.js -->
+  <!-- Chart.js & Libraries -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-  <!-- ZIP & Save -->
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
-
+  
+  <!-- Font Awesome for icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <style>
-    /* Glass cards */
-    .glass { background: rgba(255,255,255,.78); border: 1px solid rgba(15,23,42,.06); backdrop-filter: blur(8px) }
-    html.dark .glass { background: rgba(15,23,42,.55); border: 1px solid rgba(148,163,184,.16) }
-
-    /* Decorative glows */
-    .bg-orb{
-      position:fixed;inset:-30vmax auto auto -30vmax;width:60vmax;height:60vmax;pointer-events:none;z-index:-1;
-      background:radial-gradient(closest-side,rgba(139,92,246,.28),transparent 70%);filter:blur(60px)
+    /* Modern glassmorphism */
+    .glass {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(20px) saturate(200%);
+      -webkit-backdrop-filter: blur(20px) saturate(200%);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
     }
-    .bg-orb-2{
-      position:fixed;inset:auto -30vmax -30vmax auto;width:60vmax;height:60vmax;pointer-events:none;z-index:-1;
-      background:radial-gradient(closest-side,rgba(34,197,94,.2),transparent 70%);filter:blur(60px)
+    .dark .glass {
+      background: rgba(17, 25, 40, 0.75);
+      backdrop-filter: blur(20px) saturate(200%);
+      -webkit-backdrop-filter: blur(20px) saturate(200%);
+      border: 1px solid rgba(255, 255, 255, 0.125);
+      box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
     }
-
-    /* Buttons/chips */
-    .btn{display:inline-flex;align-items:center;gap:.5rem;padding:.5rem .875rem;border-radius:.75rem;border:1px solid rgba(15,23,42,.12);font-weight:700;
-      background:linear-gradient(180deg,#f8fbff,#eef3ff);color:#0f172a;transition:filter .15s}
-    .btn:hover{filter:brightness(1.05)}
-    .btn-primary{background:linear-gradient(180deg,rgba(34,197,94,.95),rgba(22,163,74,.95));border-color:transparent;color:#061b11}
-    .btn-ghost{background:transparent}
-    html.dark .btn{background:linear-gradient(180deg,rgba(22,37,68,.95),rgba(14,20,40,.95));border-color:rgba(34,48,83,.6);color:#e6eefc}
-
-    .chip{display:inline-flex;align-items:center;gap:.5rem;padding:.375rem .75rem;border-radius:9999px;border:1px solid rgba(15,23,42,.12);background:#ffffffb3;color:#0f172a;font-size:.875rem}
-    html.dark .chip{border-color:rgba(34,48,83,.55);background:rgba(17,26,48,.35);color:#9fb0d0}
-
-    /* Segmented controls */
-    .seg{display:inline-flex;background:#ffffffb3;border:1px solid rgba(15,23,42,.12);border-radius:12px;padding:4px}
-    .seg button{padding:.375rem .75rem;border-radius:.5rem;font-size:.875rem;color:#0f172a99;transition:background .15s}
-    .seg button.active{background:rgba(139,92,246,.18);color:#0f172a}
-    html.dark .seg{background:rgba(17,26,48,.35);border-color:rgba(34,48,83,.6)}
-    html.dark .seg button{color:#9fb0d0}
-    html.dark .seg button.active{background:rgba(139,92,246,.18);color:#fff}
-
-    /* Dropzone */
-    .drop{border:2px dashed rgba(15,23,42,.25);border-radius:12px;padding:14px;text-align:center;transition:all .15s;color:#334155;background:#ffffffa6}
-    .drop.drag{border-color:#22c55e;color:#16a34a;background:#86efac29}
-    html.dark .drop{border-color:rgba(34,48,83,.7);color:#9fb0d0;background:rgba(17,26,48,.25)}
-
-    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace}
-    .toast{position:fixed;right:16px;bottom:16px;padding:10px 12px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.35);background:#15294f;border:1px solid #223053;color:#e6eefc;opacity:0;transform:translateY(10px);animation:toast .28s forwards;z-index:60}
-    @keyframes toast{to{opacity:1;transform:translateY(0)}}
-
-    /* Custom select */
-    .select-wrap{position:relative}
-    .select{appearance:none;-webkit-appearance:none;-moz-appearance:none;padding-right:2.25rem}
-    .select-wrap::after{
-      content:'▾'; position:absolute; right:.65rem; top:50%; transform:translateY(-50%); pointer-events:none; font-size:.9rem;
-      color:#334155
+    /* Animated gradient background */
+    .gradient-bg {
+      background: linear-gradient(-45deg, #667eea, #764ba2, #f093fb, #f5576c);
+      background-size: 400% 400%;
+      animation: gradientShift 15s ease infinite;
     }
-    html.dark .select-wrap::after{ color:#e6eefc }
-
-    /* Custom file input */
-    .file-hidden{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
-    .file-name{font-size:.875rem;color:#334155}
-    html.dark .file-name{color:#9fb0d0}
-
-    /* Focus ring */
-    .focusable:focus-visible{outline:3px solid #8b5cf6; outline-offset:2px; border-radius:10px}
-
-    /* Live regions for a11y */
-    [aria-live]{min-height:1rem}
+    @keyframes gradientShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    /* Modern buttons */
+    .btn-modern {
+      position: relative;
+      overflow: hidden;
+      transition: all 0.3s ease;
+    }
+    .btn-modern::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 0;
+      height: 0;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.3);
+      transform: translate(-50%, -50%);
+      transition: width 0.6s, height 0.6s;
+    }
+    .btn-modern:hover::before {
+      width: 300px;
+      height: 300px;
+    }
+    /* Smooth scrollbar */
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(0, 0, 0, 0.1);
+      border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, #667eea, #764ba2);
+      border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: linear-gradient(180deg, #764ba2, #667eea);
+    }
+    /* Loading animation */
+    .loader {
+      width: 48px;
+      height: 48px;
+      border: 5px solid #FFF;
+      border-bottom-color: #667eea;
+      border-radius: 50%;
+      display: inline-block;
+      box-sizing: border-box;
+      animation: rotation 1s linear infinite;
+    }
+    @keyframes rotation {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    /* Card hover effect */
+    .card-hover {
+      transition: all 0.3s ease;
+    }
+    .card-hover:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+    }
+    /* Sync comparison styles */
+    .sync-diff-add {
+      background-color: rgba(34, 197, 94, 0.1);
+      border-left: 3px solid rgb(34, 197, 94);
+    }
+    .sync-diff-remove {
+      background-color: rgba(239, 68, 68, 0.1);
+      border-left: 3px solid rgb(239, 68, 68);
+    }
+    .sync-diff-change {
+      background-color: rgba(251, 191, 36, 0.1);
+      border-left: 3px solid rgb(251, 191, 36);
+    }
+    /* Validation issue styles */
+    .issue-critical {
+      background-color: rgba(239, 68, 68, 0.1);
+      border-left: 3px solid rgb(239, 68, 68);
+    }
+    .issue-warning {
+      background-color: rgba(251, 191, 36, 0.1);
+      border-left: 3px solid rgb(251, 191, 36);
+    }
+    .issue-info {
+      background-color: rgba(59, 130, 246, 0.1);
+      border-left: 3px solid rgb(59, 130, 246);
+    }
   </style>
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-900 dark:bg-ink dark:text-white">
-  <div class="bg-orb"></div>
-  <div class="bg-orb-2"></div>
-
-  <!-- NAV -->
-  <header class="max-w-6xl mx-auto px-4 pt-6 pb-3">
-    <div class="flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-500 to-acc-500 shadow-elev"></div>
-        <h1 class="text-lg font-extrabold tracking-tight">SRT‑TEXT‑SEPARATOR</h1>
-      </div>
-      <div class="flex items-center gap-2">
-        <button id="themeBtn" class="btn btn-ghost" aria-pressed="false" title="Toggle tema">Tema: Terang</button>
+<body class="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 text-slate-900 dark:text-white transition-all duration-300">
+  
+  <!-- Animated Background -->
+  <div class="fixed inset-0 overflow-hidden pointer-events-none">
+    <div class="absolute -top-40 -right-40 w-80 h-80 bg-purple-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-float"></div>
+    <div class="absolute -bottom-40 -left-40 w-80 h-80 bg-pink-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-float animation-delay-2000"></div>
+    <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-blue-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-float animation-delay-4000"></div>
+  </div>
+  <!-- Header -->
+  <header class="sticky top-0 z-50 glass border-b border-white/20">
+    <div class="max-w-7xl mx-auto px-4 py-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl gradient-bg shadow-lg animate-pulse-slow flex items-center justify-center">
+            <i class="fas fa-closed-captioning text-white text-lg"></i>
+          </div>
+          <div>
+            <h1 class="text-xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
+              SRT Master Pro
+            </h1>
+            <p class="text-xs text-slate-600 dark:text-slate-400">Complete Subtitle Tools Suite</p>
+          </div>
+        </div>
+        
+        <div class="flex items-center gap-3">
+          <!-- Quick Actions -->
+          <button class="btn-modern px-4 py-2 rounded-lg bg-gradient-to-r from-purple-500 to-pink-500 text-white font-medium shadow-lg hover:shadow-xl transform hover:scale-105 transition-all" onclick="showHelp()">
+            <i class="fas fa-question-circle mr-2"></i>Help
+          </button>
+          
+          <!-- Theme Toggle -->
+          <button id="themeBtn" class="relative w-20 h-10 bg-slate-300 dark:bg-slate-600 rounded-full transition-all duration-300">
+            <div class="absolute top-1 left-1 w-8 h-8 bg-white dark:bg-slate-800 rounded-full shadow-md transform transition-transform duration-300 dark:translate-x-10 flex items-center justify-center">
+              <i class="fas fa-sun text-yellow-500 dark:hidden"></i>
+              <i class="fas fa-moon text-blue-400 hidden dark:block"></i>
+            </div>
+          </button>
+        </div>
       </div>
     </div>
   </header>
-
-  <!-- HERO -->
-  <section class="max-w-6xl mx-auto px-4">
-    <div class="glass rounded-2xl p-5 shadow-elev">
-      <div class="flex items-center flex-wrap gap-3">
-        <div class="text-sm text-slate-600 dark:text-[#9fb0d0]">Step 1 · Input</div>
-        <div class="w-1 h-1 rounded-full bg-brand-500"></div>
-        <div class="text-sm text-slate-600 dark:text-[#9fb0d0]">Step 2 · Pengaturan</div>
-        <div class="w-1 h-1 rounded-full bg-brand-500"></div>
-        <div class="text-sm text-slate-600 dark:text-[#9fb0d0]">Step 3 · Output</div>
-        <div class="ml-auto">
-          <span class="chip">Format SRT utuh dipertahankan</span>
-        </div>
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 py-8 space-y-8">
+    
+    <!-- Main Tabs -->
+    <div class="glass rounded-2xl p-6 animate-slide-down">
+      <div class="flex gap-2 flex-wrap">
+        <button id="tabSync" class="px-6 py-3 rounded-lg bg-purple-500 text-white font-medium transition-all">
+          <i class="fas fa-sync mr-2"></i>Synchronization
+        </button>
+        <button id="tabSplit" class="px-6 py-3 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 hover:border-purple-500 transition-all">
+          <i class="fas fa-cut mr-2"></i>Split Tools
+        </button>
+        <button id="tabMerge" class="px-6 py-3 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 hover:border-purple-500 transition-all">
+          <i class="fas fa-object-group mr-2"></i>Merge
+        </button>
+        <button id="tabValidate" class="px-6 py-3 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 hover:border-purple-500 transition-all">
+          <i class="fas fa-check-double mr-2"></i>Validation
+        </button>
+        <button id="tabTranslate" class="px-6 py-3 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 hover:border-purple-500 transition-all">
+          <i class="fas fa-language mr-2"></i>Translate
+        </button>
       </div>
     </div>
-  </section>
-
-  <!-- MAIN -->
-  <main class="max-w-6xl mx-auto px-4 mt-6 space-y-6">
-
-    <!-- INPUT + SETTINGS -->
-    <div class="grid md:grid-cols-2 gap-6">
-      <!-- INPUT -->
-      <div class="glass rounded-2xl p-5 shadow-elev">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="font-bold">Input SRT</h2>
-          <div class="flex items-center gap-2 select-wrap">
-            <label for="enc" class="text-sm text-slate-600 dark:text-[#9fb0d0]">Encoding</label>
-            <select id="enc" class="select focusable px-3 py-1.5 rounded-lg bg-white/90 dark:bg-black/30 border border-slate-300 dark:border-[color:rgba(34,48,83,.6)] text-slate-900 dark:text-slate-100">
-              <option value="auto">Auto (BOM/UTF‑8)</option>
-              <option value="utf-8">UTF‑8</option>
-              <option value="utf-16le">UTF‑16 LE</option>
-              <option value="utf-16be">UTF‑16 BE</option>
-              <option value="windows-1252">Windows‑1252</option>
-            </select>
+    <!-- ==================== SYNCHRONIZATION SECTION ==================== -->
+    <div id="syncSection" class="space-y-8">
+      <!-- Original & Translation Input -->
+      <div class="grid lg:grid-cols-2 gap-8">
+        <!-- Original SRT -->
+        <div class="glass rounded-2xl p-6 card-hover animate-slide-up">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-bold flex items-center gap-2">
+              <i class="fas fa-file-alt text-purple-500"></i>
+              Original SRT (Source Timing)
+            </h2>
+          </div>
+          <textarea id="origInput" 
+            class="w-full h-64 p-4 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 font-mono text-sm resize-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
+            placeholder="Paste original SRT with correct timing..."></textarea>
+          <div class="mt-4 flex items-center gap-3">
+            <input id="origFile" type="file" accept=".srt,.txt" class="hidden" />
+            <button onclick="document.getElementById('origFile').click()" class="btn-modern px-4 py-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 hover:border-purple-500 transition-all">
+              <i class="fas fa-folder-open mr-2"></i>Choose File
+            </button>
+            <span id="origFileName" class="text-sm text-slate-600 dark:text-slate-400">No file selected</span>
+            <button id="origClear" class="ml-auto px-4 py-2 rounded-lg bg-red-500 text-white hover:bg-red-600 transition-all">
+              <i class="fas fa-trash mr-2"></i>Clear
+            </button>
+          </div>
+          <!-- Original Stats -->
+          <div class="mt-4 grid grid-cols-3 gap-2">
+            <div class="px-3 py-2 rounded-lg bg-blue-100 dark:bg-blue-900/30 text-center">
+              <div class="text-2xl font-bold text-blue-600 dark:text-blue-400" id="origBlocks">0</div>
+              <div class="text-xs text-blue-600 dark:text-blue-400">Blocks</div>
+            </div>
+            <div class="px-3 py-2 rounded-lg bg-green-100 dark:bg-green-900/30 text-center">
+              <div class="text-xl font-bold text-green-600 dark:text-green-400" id="origDuration">00:00:00</div>
+              <div class="text-xs text-green-600 dark:text-green-400">Duration</div>
+            </div>
+            <div class="px-3 py-2 rounded-lg bg-purple-100 dark:bg-purple-900/30 text-center">
+              <div class="text-xl font-bold text-purple-600 dark:text-purple-400" id="origChars">0</div>
+              <div class="text-xs text-purple-600 dark:text-purple-400">Characters</div>
+            </div>
           </div>
         </div>
-
-        <label for="input" class="sr-only">Tempel konten SRT</label>
-        <textarea id="input" class="focusable w-full min-h-[220px] rounded-xl bg-white/90 dark:bg-black/30 border border-slate-300 dark:border-[color:rgba(34,48,83,.6)] p-3 mono" placeholder="Tempel konten SRT di sini..."></textarea>
-
-        <div id="drop" class="drop mt-3" role="button" tabindex="0" aria-label="Dropzone">Seret & lepaskan file .srt di sini atau gunakan tombol di bawah</div>
-
-        <div class="flex items-center gap-3 mt-3">
-          <!-- Custom file input -->
-          <input id="file" type="file" accept=".srt,.txt" class="file-hidden" />
-          <label for="file" class="btn focusable">Pilih file…</label>
-          <span id="fileName" class="file-name" aria-live="polite">Belum ada file</span>
-
-          <button id="clearBtn" class="btn btn-ghost focusable">Bersihkan</button>
-        </div>
-
-        <div class="mt-3 flex items-center gap-2">
-          <label for="url" class="sr-only">URL SRT</label>
-          <input id="url" type="text" placeholder="Tempel URL .srt (opsional)" class="focusable flex-1 px-3 py-2 rounded-lg bg-white/90 dark:bg-black/30 border border-slate-300 dark:border-[color:rgba(34,48,83,.6)] text-slate-900 dark:text-slate-100" />
-          <button id="fetchBtn" class="btn focusable">Ambil dari URL</button>
+        <!-- Translation SRT -->
+        <div class="glass rounded-2xl p-6 card-hover animate-slide-up" style="animation-delay: 0.1s">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-bold flex items-center gap-2">
+              <i class="fas fa-language text-purple-500"></i>
+              Translation SRT (To Sync)
+            </h2>
+          </div>
+          <textarea id="transInput" 
+            class="w-full h-64 p-4 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 font-mono text-sm resize-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
+            placeholder="Paste translation SRT to synchronize..."></textarea>
+          <div class="mt-4 flex items-center gap-3">
+            <input id="transFile" type="file" accept=".srt,.txt" class="hidden" />
+            <button onclick="document.getElementById('transFile').click()" class="btn-modern px-4 py-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 hover:border-purple-500 transition-all">
+              <i class="fas fa-folder-open mr-2"></i>Choose File
+            </button>
+            <span id="transFileName" class="text-sm text-slate-600 dark:text-slate-400">No file selected</span>
+            <button id="transClear" class="ml-auto px-4 py-2 rounded-lg bg-red-500 text-white hover:bg-red-600 transition-all">
+              <i class="fas fa-trash mr-2"></i>Clear
+            </button>
+          </div>
+          <!-- Translation Stats -->
+          <div class="mt-4 grid grid-cols-3 gap-2">
+            <div class="px-3 py-2 rounded-lg bg-yellow-100 dark:bg-yellow-900/30 text-center">
+              <div class="text-2xl font-bold text-yellow-600 dark:text-yellow-400" id="transBlocks">0</div>
+              <div class="text-xs text-yellow-600 dark:text-yellow-400">Blocks</div>
+            </div>
+            <div class="px-3 py-2 rounded-lg bg-orange-100 dark:bg-orange-900/30 text-center">
+              <div class="text-xl font-bold text-orange-600 dark:text-orange-400" id="transDuration">00:00:00</div>
+              <div class="text-xs text-orange-600 dark:text-orange-400">Duration</div>
+            </div>
+            <div class="px-3 py-2 rounded-lg bg-red-100 dark:bg-red-900/30 text-center">
+              <div class="text-xl font-bold text-red-600 dark:text-red-400" id="transChars">0</div>
+              <div class="text-xs text-red-600 dark:text-red-400">Characters</div>
+            </div>
+          </div>
         </div>
       </div>
-
-      <!-- SETTINGS -->
-      <div class="glass rounded-2xl p-5 shadow-elev">
-        <h2 class="font-bold mb-3">Pengaturan</h2>
-
-        <div class="mb-3">
-          <div class="text-sm text-slate-600 dark:text-[#9fb0d0] mb-1">Konten</div>
-          <div class="seg" role="tablist" aria-label="Mode konten">
-            <button id="cmSrt" class="active focusable" role="tab" aria-selected="true">SRT utuh</button>
-            <button id="cmDlg" class="focusable" role="tab" aria-selected="false">Dialog saja</button>
+      <!-- Action Buttons -->
+      <div class="glass rounded-2xl p-6 animate-fade-in">
+        <div class="flex gap-3 flex-wrap">
+          <button id="analyzeSyncBtn" class="px-6 py-3 rounded-lg bg-blue-500 text-white hover:bg-blue-600 transition-all">
+            <i class="fas fa-microscope mr-2"></i>Analyze Files
+          </button>
+          <button id="previewSyncBtn" class="px-6 py-3 rounded-lg bg-purple-500 text-white hover:bg-purple-600 transition-all">
+            <i class="fas fa-eye mr-2"></i>Preview Sync
+          </button>
+          <button id="applySyncBtn" class="px-6 py-3 rounded-lg bg-green-500 text-white hover:bg-green-600 transition-all">
+            <i class="fas fa-check mr-2"></i>Apply Sync
+          </button>
+          <button id="downloadSyncBtn" class="px-6 py-3 rounded-lg bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg hover:shadow-xl transform hover:scale-105 transition-all">
+            <i class="fas fa-download mr-2"></i>Download Result
+          </button>
+        </div>
+      </div>
+      <!-- Analysis Results -->
+      <div id="syncAnalysisResults" class="glass rounded-2xl p-6 animate-fade-in hidden">
+        <h2 class="text-lg font-bold flex items-center gap-2 mb-4">
+          <i class="fas fa-chart-bar text-purple-500"></i>
+          Synchronization Analysis Report
+        </h2>
+        <div class="grid lg:grid-cols-4 gap-4 mb-6">
+          <div class="text-center p-4 bg-green-100 dark:bg-green-900/30 rounded-lg">
+            <div class="text-3xl font-bold text-green-600 dark:text-green-400" id="syncMatchedCount">0</div>
+            <div class="text-sm text-green-600 dark:text-green-400">Matched Blocks</div>
+          </div>
+          <div class="text-center p-4 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
+            <div class="text-3xl font-bold text-orange-600 dark:text-orange-400" id="syncUnmatchedCount">0</div>
+            <div class="text-sm text-orange-600 dark:text-orange-400">Unmatched</div>
+          </div>
+          <div class="text-center p-4 bg-red-100 dark:bg-red-900/30 rounded-lg">
+            <div class="text-3xl font-bold text-red-600 dark:text-red-400" id="syncTimingIssues">0</div>
+            <div class="text-sm text-red-600 dark:text-red-400">Timing Issues</div>
+          </div>
+          <div class="text-center p-4 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+            <div class="text-3xl font-bold text-blue-600 dark:text-blue-400" id="syncMatchRate">0%</div>
+            <div class="text-sm text-blue-600 dark:text-blue-400">Match Rate</div>
           </div>
         </div>
-
-        <div class="mb-3">
-          <div class="text-sm text-slate-600 dark:text-[#9fb0d0] mb-1">Metode Pembagian</div>
-          <div class="seg" role="tablist" aria-label="Metode pembagian">
-            <button id="modeN" class="active focusable" role="tab" aria-selected="true">N bagian (karakter)</button>
-            <button id="modeMax" class="focusable" role="tab" aria-selected="false">Maks karakter/bagian</button>
-            <button id="modeBlocks" class="focusable" role="tab" aria-selected="false">N bagian (jumlah blok)</button>
-          </div>
-          <div class="mt-3 grid grid-cols-2 gap-3">
-            <label class="text-sm" for="parts">N bagian
-              <input id="parts" type="number" min="1" value="10" class="focusable w-full mt-1 px-3 py-2 rounded-lg bg-white/90 dark:bg-black/30 border border-slate-300 dark:border-[color:rgba(34,48,83,.6)] text-slate-900 dark:text-slate-100" />
-            </label>
-            <label class="text-sm" for="maxChars">Maks karakter/bagian
-              <input id="maxChars" type="number" min="1" value="8000" class="focusable w-full mt-1 px-3 py-2 rounded-lg bg-white/90 dark:bg-black/30 border border-slate-300 dark:border-[color:rgba(34,48,83,.6)] text-slate-900 dark:text-slate-100" />
-            </label>
-          </div>
+        <div id="syncDetailedAnalysis" class="space-y-4"></div>
+      </div>
+      <!-- Sync Preview -->
+      <div id="syncPreview" class="glass rounded-2xl p-6 animate-fade-in hidden">
+        <h2 class="text-lg font-bold flex items-center gap-2 mb-4">
+          <i class="fas fa-code-compare text-purple-500"></i>
+          Synchronization Preview
+        </h2>
+        
+        <div class="mb-4 flex gap-2">
+          <button id="filterAll" class="px-4 py-2 rounded-lg bg-purple-500 text-white text-sm">Show All</button>
+          <button id="filterChanged" class="px-4 py-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 text-sm">Changed Only</button>
+          <button id="filterProblems" class="px-4 py-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 text-sm">No Match Only</button>
         </div>
-
-        <div id="srtOpts" class="mb-3">
-          <div class="text-sm text-slate-600 dark:text-[#9fb0d0] mb-1">Opsi SRT</div>
-          <div class="flex items-center gap-4 flex-wrap">
-            <label class="inline-flex items-center gap-2">
-              <input id="reindex" type="checkbox" class="scale-110 focusable" />
-              <span>Reindex per bagian (opsional)</span>
-            </label>
-            <label class="inline-flex items-center gap-2 select-wrap">
-              <span>Line ending</span>
-              <select id="eol" class="select focusable px-3 py-1.5 rounded-lg bg-white/90 dark:bg-black/30 border border-slate-300 dark:border-[color:rgba(34,48,83,.6)] text-slate-900 dark:text-slate-100">
-                <option value="preserve">Preserve</option>
-                <option value="lf">LF (Unix)</option>
-                <option value="crlf">CRLF (Windows)</option>
-              </select>
-            </label>
-          </div>
-        </div>
-
-        <div class="mb-1">
-          <div class="text-sm text-slate-600 dark:text-[#9fb0d0] mb-1">Ekspor</div>
-          <div class="grid grid-cols-2 gap-3">
-            <label class="text-sm" for="prefix">Nama file
-              <input id="prefix" type="text" value="bagian" class="focusable w-full mt-1 px-3 py-2 rounded-lg bg-white/90 dark:bg-black/30 border border-slate-300 dark:border-[color:rgba(34,48,83,.6)] text-slate-900 dark:text-slate-100" />
-            </label>
-            <label class="text-sm" for="padlen">Padding digit
-              <input id="padlen" type="number" min="1" value="2" class="focusable w-full mt-1 px-3 py-2 rounded-lg bg-white/90 dark:bg-black/30 border border-slate-300 dark:border-[color:rgba(34,48,83,.6)] text-slate-900 dark:text-slate-100" />
-            </label>
-          </div>
-        </div>
-
-        <div class="mt-3 flex flex-wrap items-center gap-2">
-          <span class="chip" id="chipChars">0 char</span>
-          <span class="chip" id="chipWords">0 kata</span>
-          <span class="chip" id="chipLines">0 baris</span>
-          <span class="chip" id="chipBlocks">0 blok</span>
-        </div>
-
-        <details id="warnBox" class="mt-3 hidden">
-          <summary class="cursor-pointer text-amber-600 dark:text-yellow-400">Lihat peringatan validasi</summary>
-          <div id="warns" class="text-sm text-slate-600 dark:text-[#9fb0d0] mt-1"></div>
-        </details>
+        
+        <div id="syncComparisonList" class="space-y-2 max-h-[600px] overflow-y-auto"></div>
       </div>
     </div>
-
-    <!-- INFO + GRAFIK -->
-    <div class="glass rounded-2xl p-5 shadow-elev">
-      <div class="flex items-center gap-3">
-        <div class="text-sm text-slate-600 dark:text-[#9fb0d0]">
-          <div id="infoText" aria-live="polite">Siap memproses.</div>
-          <div id="noteText" class="text-xs mt-1 text-amber-700 dark:text-yellow-400" aria-live="polite"></div>
-        </div>
-        <div class="ml-auto flex items-center gap-2">
-          <button id="copyAll" class="btn focusable">Salin semua</button>
-          <button id="zipAll" class="btn btn-primary focusable">Unduh semua (.zip)</button>
+    <!-- ==================== SPLIT TOOLS SECTION ==================== -->
+    <div id="splitSection" class="space-y-8 hidden">
+      <!-- Progress Steps -->
+      <div class="glass rounded-2xl p-6 animate-slide-down">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-8">
+            <div class="flex items-center gap-2">
+              <div class="w-10 h-10 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 text-white flex items-center justify-center font-bold">1</div>
+              <span class="font-medium">Input</span>
+            </div>
+            <div class="h-1 w-20 bg-gradient-to-r from-purple-500 to-pink-500 rounded"></div>
+            <div class="flex items-center gap-2">
+              <div class="w-10 h-10 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 text-white flex items-center justify-center font-bold">2</div>
+              <span class="font-medium">Process</span>
+            </div>
+            <div class="h-1 w-20 bg-gradient-to-r from-purple-500 to-pink-500 rounded"></div>
+            <div class="flex items-center gap-2">
+              <div class="w-10 h-10 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 text-white flex items-center justify-center font-bold">3</div>
+              <span class="font-medium">Output</span>
+            </div>
+          </div>
         </div>
       </div>
-      <div class="mt-4 grid md:grid-cols-3 gap-4">
-        <div class="md:col-span-2">
-          <canvas id="chart" class="w-full h-48"></canvas>
+      <!-- Split Main Grid -->
+      <div class="grid lg:grid-cols-2 gap-8">
+        <!-- Input Panel -->
+        <div class="glass rounded-2xl p-6 card-hover animate-slide-up">
+          <h2 class="text-lg font-bold flex items-center gap-2 mb-4">
+            <i class="fas fa-file-import text-purple-500"></i>
+            Input SRT
+          </h2>
+          <textarea id="splitInput" 
+            class="w-full h-64 p-4 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 font-mono text-sm resize-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
+            placeholder="Paste your SRT content here or drag & drop a file..."></textarea>
+          <!-- Drop Zone -->
+          <div id="splitDrop" class="mt-4 p-8 border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-xl text-center hover:border-purple-500 hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-all cursor-pointer">
+            <i class="fas fa-cloud-upload-alt text-4xl text-slate-400 mb-2"></i>
+            <p class="text-sm text-slate-600 dark:text-slate-400">Drop your SRT file here or click to browse</p>
+          </div>
+          <!-- File Controls -->
+          <div class="mt-4 flex items-center gap-3">
+            <input id="splitFile" type="file" accept=".srt,.txt" class="hidden" />
+            <button onclick="document.getElementById('splitFile').click()" class="btn-modern px-4 py-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 hover:border-purple-500 transition-all">
+              <i class="fas fa-folder-open mr-2"></i>Choose File
+            </button>
+            <span id="splitFileName" class="text-sm text-slate-600 dark:text-slate-400">No file selected</span>
+            <button id="splitClearBtn" class="ml-auto px-4 py-2 rounded-lg bg-red-500 text-white hover:bg-red-600 transition-all">
+              <i class="fas fa-trash mr-2"></i>Clear
+            </button>
+          </div>
+          <!-- Stats -->
+          <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div class="px-3 py-2 rounded-lg bg-blue-100 dark:bg-blue-900/30 text-center">
+              <div class="text-2xl font-bold text-blue-600 dark:text-blue-400" id="statChars">0</div>
+              <div class="text-xs text-blue-600 dark:text-blue-400">Characters</div>
+            </div>
+            <div class="px-3 py-2 rounded-lg bg-green-100 dark:bg-green-900/30 text-center">
+              <div class="text-2xl font-bold text-green-600 dark:text-green-400" id="statWords">0</div>
+              <div class="text-xs text-green-600 dark:text-green-400">Words</div>
+            </div>
+            <div class="px-3 py-2 rounded-lg bg-yellow-100 dark:bg-yellow-900/30 text-center">
+              <div class="text-2xl font-bold text-yellow-600 dark:text-yellow-400" id="statLines">0</div>
+              <div class="text-xs text-yellow-600 dark:text-yellow-400">Lines</div>
+            </div>
+            <div class="px-3 py-2 rounded-lg bg-purple-100 dark:bg-purple-900/30 text-center">
+              <div class="text-2xl font-bold text-purple-600 dark:text-purple-400" id="statBlocks">0</div>
+              <div class="text-xs text-purple-600 dark:text-purple-400">Blocks</div>
+            </div>
+          </div>
         </div>
-        <div class="rounded-xl border border-slate-200 dark:border-[color:rgba(34,48,83,.6)] bg-white/80 dark:bg-black/20 p-3">
-          <div class="text-sm text-slate-600 dark:text-[#9fb0d0] mb-2">Ringkasan</div>
-          <ul id="summary" class="space-y-1 text-sm"></ul>
+        <!-- Settings Panel -->
+        <div class="glass rounded-2xl p-6 card-hover animate-slide-up" style="animation-delay: 0.1s">
+          <h2 class="text-lg font-bold flex items-center gap-2 mb-4">
+            <i class="fas fa-cogs text-purple-500"></i>
+            Settings
+          </h2>
+          <!-- Content Mode -->
+          <div class="mb-6">
+            <label class="text-sm font-medium text-slate-600 dark:text-slate-400 mb-2 block">Content Mode</label>
+            <div class="flex gap-2">
+              <button id="cmSrt" class="flex-1 px-4 py-2 rounded-lg bg-purple-500 text-white transition-all">
+                <i class="fas fa-file-alt mr-2"></i>Full SRT
+              </button>
+              <button id="cmDlg" class="flex-1 px-4 py-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 hover:border-purple-500 transition-all">
+                <i class="fas fa-comment-dots mr-2"></i>Dialog Only
+              </button>
+            </div>
+          </div>
+          <!-- Split Method -->
+          <div class="mb-6">
+            <label class="text-sm font-medium text-slate-600 dark:text-slate-400 mb-2 block">Split Method</label>
+            <div class="flex gap-2 mb-3">
+              <button id="modeN" class="flex-1 px-3 py-2 rounded-lg bg-purple-500 text-white text-sm transition-all">N Parts</button>
+              <button id="modeMax" class="flex-1 px-3 py-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 text-sm hover:border-purple-500 transition-all">Max Chars</button>
+              <button id="modeBlocks" class="flex-1 px-3 py-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 text-sm hover:border-purple-500 transition-all">By Blocks</button>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="text-xs text-slate-600 dark:text-slate-400">Number of Parts</label>
+                <input id="parts" type="number" min="1" value="10" 
+                  class="w-full px-3 py-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 text-sm" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-600 dark:text-slate-400">Max Characters</label>
+                <input id="maxChars" type="number" min="1" value="8000" 
+                  class="w-full px-3 py-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 text-sm" />
+              </div>
+            </div>
+          </div>
+          <!-- Options -->
+          <div class="mb-6">
+            <label class="text-sm font-medium text-slate-600 dark:text-slate-400 mb-2 block">Options</label>
+            <div class="space-y-2">
+              <label class="flex items-center gap-2">
+                <input id="reindex" type="checkbox" class="w-4 h-4 text-purple-500 rounded" />
+                <span class="text-sm">Reindex blocks in each part</span>
+              </label>
+              <div class="flex items-center gap-3">
+                <label class="text-sm">Line Ending:</label>
+                <select id="eol" class="px-3 py-1 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 text-sm">
+                  <option value="preserve">Preserve</option>
+                  <option value="lf">LF (Unix)</option>
+                  <option value="crlf">CRLF (Windows)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <!-- Export Settings -->
+          <div class="mb-6">
+            <label class="text-sm font-medium text-slate-600 dark:text-slate-400 mb-2 block">Export Settings</label>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="text-xs text-slate-600 dark:text-slate-400">File Prefix</label>
+                <input id="prefix" type="text" value="part" 
+                  class="w-full px-3 py-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 text-sm" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-600 dark:text-slate-400">Padding Digits</label>
+                <input id="padlen" type="number" min="1" value="2" 
+                  class="w-full px-3 py-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 text-sm" />
+              </div>
+            </div>
+          </div>
+          <!-- Action Buttons -->
+          <div class="flex gap-3">
+            <button id="processBtn" class="flex-1 px-4 py-3 rounded-lg bg-gradient-to-r from-purple-500 to-pink-500 text-white font-medium shadow-lg hover:shadow-xl transform hover:scale-105 transition-all">
+              <i class="fas fa-play mr-2"></i>Process
+            </button>
+            <button id="copyAll" class="px-4 py-3 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 hover:border-purple-500 transition-all">
+              <i class="fas fa-copy mr-2"></i>Copy All
+            </button>
+            <button id="zipAll" class="px-4 py-3 rounded-lg bg-green-500 text-white hover:bg-green-600 transition-all">
+              <i class="fas fa-file-archive mr-2"></i>Download ZIP
+            </button>
+          </div>
         </div>
+      </div>
+      <!-- Visualization -->
+      <div class="glass rounded-2xl p-6 animate-fade-in">
+        <h2 class="text-lg font-bold flex items-center gap-2 mb-4">
+          <i class="fas fa-chart-bar text-purple-500"></i>
+          Distribution Analysis
+        </h2>
+        <div class="grid lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2">
+            <canvas id="chart" class="w-full h-64"></canvas>
+          </div>
+          <div>
+            <h3 class="font-medium mb-3">Summary</h3>
+            <div id="summary" class="space-y-2 text-sm"></div>
+          </div>
+        </div>
+      </div>
+      <!-- Results Grid -->
+      <div id="results" class="grid md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+    </div>
+    <!-- ==================== MERGE SECTION ==================== -->
+    <div id="mergeSection" class="space-y-8 hidden">
+      <div class="glass rounded-2xl p-6 animate-slide-up">
+        <h2 class="text-lg font-bold flex items-center gap-2 mb-4">
+          <i class="fas fa-object-group text-purple-500"></i>
+          Merge Multiple SRT Files
+        </h2>
+        <div class="mb-6">
+          <label class="text-sm font-medium text-slate-600 dark:text-slate-400 mb-2 block">Add Files to Merge</label>
+          <div class="flex gap-3">
+            <input id="mergeFiles" type="file" accept=".srt,.txt" multiple class="hidden" />
+            <button onclick="document.getElementById('mergeFiles').click()" class="px-4 py-2 rounded-lg bg-purple-500 text-white hover:bg-purple-600 transition-all">
+              <i class="fas fa-plus-circle mr-2"></i>Add Files
+            </button>
+            <button id="mergeClearBtn" class="px-4 py-2 rounded-lg bg-red-500 text-white hover:bg-red-600 transition-all">
+              <i class="fas fa-trash mr-2"></i>Clear All
+            </button>
+          </div>
+        </div>
+        <!-- Files List -->
+        <div id="mergeFilesList" class="space-y-2 mb-6"></div>
+        <!-- Merge Options -->
+        <div class="grid lg:grid-cols-3 gap-4 mb-6">
+          <label class="flex items-center gap-2">
+            <input id="mergeReindex" type="checkbox" checked class="w-4 h-4 text-purple-500 rounded" />
+            <span class="text-sm">Reindex all blocks</span>
+          </label>
+          <label class="flex items-center gap-2">
+            <input id="mergeSort" type="checkbox" checked class="w-4 h-4 text-purple-500 rounded" />
+            <span class="text-sm">Sort by time</span>
+          </label>
+          <label class="flex items-center gap-2">
+            <input id="mergeRemoveDups" type="checkbox" class="w-4 h-4 text-purple-500 rounded" />
+            <span class="text-sm">Remove duplicates</span>
+          </label>
+        </div>
+        <!-- Action Buttons -->
+        <div class="flex gap-3">
+          <button id="mergeProcessBtn" class="px-6 py-3 rounded-lg bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg hover:shadow-xl transform hover:scale-105 transition-all">
+            <i class="fas fa-object-group mr-2"></i>Merge Files
+          </button>
+          <button id="mergeDownloadBtn" class="px-6 py-3 rounded-lg bg-green-500 text-white hover:bg-green-600 transition-all">
+            <i class="fas fa-download mr-2"></i>Download Result
+          </button>
+        </div>
+      </div>
+      <!-- Merge Result -->
+      <div id="mergeResult" class="glass rounded-2xl p-6 hidden">
+        <h3 class="font-bold mb-3">Merged Result</h3>
+        <textarea id="mergeOutput" class="w-full h-96 p-4 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 font-mono text-sm" readonly></textarea>
       </div>
     </div>
-
-    <!-- HASIL -->
-    <div id="results" class="grid md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
-
-    <!-- Sticky bar -->
-    <div class="max-w-6xl mx-auto sticky bottom-2 z-40">
-      <div class="glass rounded-xl p-3 mx-4 flex items-center gap-2">
-        <div class="text-sm text-slate-600 dark:text-[#9fb0d0]">Aksi cepat</div>
-        <div class="flex items-center gap-2 ml-auto">
-          <button id="copyAll2" class="btn focusable">Salin semua</button>
-          <button id="zipAll2" class="btn btn-primary focusable">Unduh semua (.zip)</button>
+    <!-- ==================== VALIDATION SECTION ==================== -->
+    <div id="validateSection" class="space-y-8 hidden">
+      <!-- Validation Input -->
+      <div class="glass rounded-2xl p-6 card-hover animate-slide-up">
+        <h2 class="text-lg font-bold flex items-center gap-2 mb-4">
+          <i class="fas fa-file-import text-purple-500"></i>
+          SRT File to Validate
+        </h2>
+        <textarea id="validateInput" 
+          class="w-full h-64 p-4 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 font-mono text-sm resize-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
+          placeholder="Paste your SRT content to validate..."></textarea>
+        <div class="mt-4 flex items-center gap-3">
+          <input id="validateFile" type="file" accept=".srt,.txt" class="hidden" />
+          <button onclick="document.getElementById('validateFile').click()" class="btn-modern px-4 py-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 hover:border-purple-500 transition-all">
+            <i class="fas fa-folder-open mr-2"></i>Choose File
+          </button>
+          <span id="validateFileName" class="text-sm text-slate-600 dark:text-slate-400">No file selected</span>
+          <button id="validateClear" class="ml-auto px-4 py-2 rounded-lg bg-red-500 text-white hover:bg-red-600 transition-all">
+            <i class="fas fa-trash mr-2"></i>Clear
+          </button>
+        </div>
+      </div>
+      <!-- Validation Settings -->
+      <div class="glass rounded-2xl p-6 animate-slide-up" style="animation-delay: 0.1s">
+        <h2 class="text-lg font-bold flex items-center gap-2 mb-4">
+          <i class="fas fa-cogs text-purple-500"></i>
+          Validation Rules
+        </h2>
+        <div class="grid lg:grid-cols-2 gap-6">
+          <!-- Check Options -->
+          <div>
+            <label class="text-sm font-medium text-slate-600 dark:text-slate-400 mb-2 block">Checks to Perform</label>
+            <div class="space-y-2">
+              <label class="flex items-center gap-2">
+                <input id="checkFormat" type="checkbox" checked class="w-4 h-4 text-purple-500 rounded" />
+                <span class="text-sm">Format validity</span>
+              </label>
+              <label class="flex items-center gap-2">
+                <input id="checkTiming" type="checkbox" checked class="w-4 h-4 text-purple-500 rounded" />
+                <span class="text-sm">Timing issues</span>
+              </label>
+              <label class="flex items-center gap-2">
+                <input id="checkOverlaps" type="checkbox" checked class="w-4 h-4 text-purple-500 rounded" />
+                <span class="text-sm">Overlapping subtitles</span>
+              </label>
+              <label class="flex items-center gap-2">
+                <input id="checkCPS" type="checkbox" checked class="w-4 h-4 text-purple-500 rounded" />
+                <span class="text-sm">Reading speed (CPS)</span>
+              </label>
+            </div>
+          </div>
+          <!-- Validation Parameters -->
+          <div>
+            <label class="text-sm font-medium text-slate-600 dark:text-slate-400 mb-2 block">Parameters</label>
+            <div class="space-y-2">
+              <div>
+                <label class="text-xs text-slate-600 dark:text-slate-400">Min Duration (ms)</label>
+                <input id="minDuration" type="number" value="500" min="100" 
+                  class="w-full px-3 py-1 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 text-sm" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-600 dark:text-slate-400">Max Duration (ms)</label>
+                <input id="maxDuration" type="number" value="7000" min="1000" 
+                  class="w-full px-3 py-1 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 text-sm" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-600 dark:text-slate-400">Max CPS (chars/sec)</label>
+                <input id="maxCPS" type="number" value="20" min="10" 
+                  class="w-full px-3 py-1 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 text-sm" />
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- Action Buttons -->
+        <div class="mt-6 flex gap-3 flex-wrap">
+          <button id="validateBtn" class="px-6 py-3 rounded-lg bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg hover:shadow-xl transform hover:scale-105 transition-all">
+            <i class="fas fa-check-double mr-2"></i>Validate
+          </button>
+          <button id="autoFixBtn" class="px-6 py-3 rounded-lg bg-green-500 text-white hover:bg-green-600 transition-all">
+            <i class="fas fa-wrench mr-2"></i>Auto Fix
+          </button>
+          <button id="downloadFixedBtn" class="px-6 py-3 rounded-lg bg-blue-500 text-white hover:bg-blue-600 transition-all">
+            <i class="fas fa-download mr-2"></i>Download Fixed
+          </button>
+        </div>
+      </div>
+      <!-- Validation Results -->
+      <div id="validationResults" class="glass rounded-2xl p-6 hidden">
+        <h2 class="text-lg font-bold flex items-center gap-2 mb-4">
+          <i class="fas fa-clipboard-check text-purple-500"></i>
+          Validation Report
+        </h2>
+        <div id="issuesList" class="space-y-2 max-h-96 overflow-y-auto"></div>
+      </div>
+    </div>
+    <!-- ==================== TRANSLATE SECTION ==================== -->
+    <div id="translateSection" class="space-y-8 hidden">
+      <div class="glass rounded-2xl p-6 animate-slide-up">
+        <h2 class="text-lg font-bold flex items-center gap-2 mb-4">
+          <i class="fas fa-language text-purple-500"></i>
+          Translation Helper
+        </h2>
+        <div class="grid lg:grid-cols-2 gap-6">
+          <!-- Source -->
+          <div>
+            <label class="text-sm font-medium text-slate-600 dark:text-slate-400 mb-2 block">Source SRT</label>
+            <textarea id="translateSource" 
+              class="w-full h-64 p-4 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 font-mono text-sm resize-none"
+              placeholder="Paste source SRT..."></textarea>
+          </div>
+          <!-- Translation -->
+          <div>
+            <label class="text-sm font-medium text-slate-600 dark:text-slate-400 mb-2 block">Translation</label>
+            <textarea id="translateTarget" 
+              class="w-full h-64 p-4 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 font-mono text-sm resize-none"
+              placeholder="Paste or type translation..."></textarea>
+          </div>
+        </div>
+        <div class="mt-6 flex gap-3 flex-wrap">
+          <button id="extractTextBtn" class="px-4 py-2 rounded-lg bg-blue-500 text-white hover:bg-blue-600 transition-all">
+            <i class="fas fa-file-export mr-2"></i>Extract Text Only
+          </button>
+          <button id="applyTranslationBtn" class="px-4 py-2 rounded-lg bg-green-500 text-white hover:bg-green-600 transition-all">
+            <i class="fas fa-check mr-2"></i>Apply Translation
+          </button>
+          <button id="downloadTranslatedBtn" class="px-4 py-2 rounded-lg bg-purple-500 text-white hover:bg-purple-600 transition-all">
+            <i class="fas fa-download mr-2"></i>Download Result
+          </button>
         </div>
       </div>
     </div>
   </main>
-
-  <!-- TOAST -->
-  <div id="toastRoot" aria-live="polite" aria-atomic="true"></div>
-
+  <!-- Help Modal -->
+  <div id="helpModal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" onclick="closeHelp()"></div>
+    <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-full max-w-4xl max-h-[80vh] overflow-y-auto glass rounded-2xl p-8">
+      <h2 class="text-2xl font-bold mb-4">Help & Documentation</h2>
+      
+      <div class="space-y-6">
+        <div>
+          <h3 class="font-bold text-purple-600 dark:text-purple-400 text-lg mb-2">
+            <i class="fas fa-sync mr-2"></i>Synchronization
+          </h3>
+          <p>Match translation subtitles with original timing. Only timecodes are updated, text remains unchanged.</p>
+        </div>
+        <div>
+          <h3 class="font-bold text-purple-600 dark:text-purple-400 text-lg mb-2">
+            <i class="fas fa-cut mr-2"></i>Split Tools
+          </h3>
+          <p>Split large SRT files into smaller parts based on character count or block count.</p>
+        </div>
+        <div>
+          <h3 class="font-bold text-purple-600 dark:text-purple-400 text-lg mb-2">
+            <i class="fas fa-object-group mr-2"></i>Merge
+          </h3>
+          <p>Combine multiple SRT files into a single file.</p>
+        </div>
+        <div>
+          <h3 class="font-bold text-purple-600 dark:text-purple-400 text-lg mb-2">
+            <i class="fas fa-check-double mr-2"></i>Validation
+          </h3>
+          <p>Check and fix common SRT issues like timing errors and format problems.</p>
+        </div>
+      </div>
+      <button onclick="closeHelp()" class="mt-6 px-6 py-2 rounded-lg bg-purple-500 text-white hover:bg-purple-600 transition-all">
+        Close
+      </button>
+    </div>
+  </div>
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
+  <!-- Loading Overlay -->
+  <div id="loadingOverlay" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm hidden">
+    <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
+      <div class="loader"></div>
+      <p class="text-white mt-4 text-center" id="loadingText">Processing...</p>
+    </div>
+  </div>
+  
   <script>
-    // ======= STATE =======
-    const state = {
-      raw: '',
-      contentMode: 'srtFull',
-      splitMode: 'nPartsChars',
-      parts: 10,
-      maxChars: 8000,
-      reindex: false,
-      lineEnding: 'preserve',
-      enc: 'auto',
-      prefix: 'bagian',
-      padLen: 2,
-      theme: 'light' // default terang
-    }
-
-    // ======= ELEMENTS =======
-    const $ = s => document.querySelector(s)
-    const inputEl = $('#input'), fileEl = $('#file'), fileNameEl = $('#fileName'), encEl = $('#enc'), dropEl = $('#drop'), clearBtn = $('#clearBtn')
-    const urlEl = $('#url'), fetchBtn = $('#fetchBtn')
-    const cmSrt = $('#cmSrt'), cmDlg = $('#cmDlg')
-    const modeN = $('#modeN'), modeMax = $('#modeMax'), modeBlocks = $('#modeBlocks')
-    const partsEl = $('#parts'), maxCharsEl = $('#maxChars'), reindexEl = $('#reindex'), eolEl = $('#eol')
-    const prefixEl = $('#prefix'), padlenEl = $('#padlen')
-    const chipChars = $('#chipChars'), chipWords = $('#chipWords'), chipLines = $('#chipLines'), chipBlocks = $('#chipBlocks')
-    const warnBox = $('#warnBox'), warnsEl = $('#warns'), infoText = $('#infoText'), noteText = $('#noteText')
-    const resultsEl = $('#results'), chartEl = $('#chart'), summaryEl = $('#summary')
-    const copyAll = $('#copyAll'), copyAll2 = $('#copyAll2'), zipAll = $('#zipAll'), zipAll2 = $('#zipAll2')
-    const themeBtn = $('#themeBtn'), toastRoot = $('#toastRoot')
-
-    // ======= INIT =======
-    try { const saved = JSON.parse(localStorage.getItem('sts-final') || 'null'); if (saved) Object.assign(state, saved) } catch {}
-    applyStateToUI()
-    safeRenderAll()
-
-    function saveState(){ localStorage.setItem('sts-final', JSON.stringify(state)) }
-    function applyStateToUI(){
-      inputEl.value = state.raw
-      encEl.value = state.enc
-      partsEl.value = String(state.parts)
-      maxCharsEl.value = String(state.maxChars)
-      reindexEl.checked = state.reindex
-      eolEl.value = state.lineEnding
-      prefixEl.value = state.prefix
-      padlenEl.value = String(state.padLen)
-      document.documentElement.classList.toggle('dark', state.theme === 'dark')
-      themeBtn.textContent = 'Tema: ' + (state.theme === 'dark' ? 'Gelap' : 'Terang')
-      themeBtn.setAttribute('aria-pressed', String(state.theme === 'dark'))
-      setSeg(cmSrt, state.contentMode === 'srtFull', [cmDlg])
-      setSeg(modeN, state.splitMode === 'nPartsChars', [modeMax, modeBlocks])
-    }
-    function setSeg(activeBtn, isActive, others = []){
-      if (isActive){ activeBtn.classList.add('active'); activeBtn.setAttribute('aria-selected','true') }
-      else { activeBtn.classList.remove('active'); activeBtn.setAttribute('aria-selected','false') }
-      others.forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected','false') })
-    }
-
-    // ======= EVENTS =======
-    inputEl.addEventListener('input', () => { state.raw = inputEl.value; saveState(); safeRenderAll() })
-    encEl.addEventListener('change', () => { state.enc = encEl.value; saveState() })
-    clearBtn.addEventListener('click', () => { state.raw=''; fileNameEl.textContent='Belum ada file'; saveState(); safeRenderAll(); toast('Dibersihkan') })
-    cmSrt.addEventListener('click', () => { state.contentMode='srtFull'; setSeg(cmSrt,true,[cmDlg]); saveState(); safeRenderAll() })
-    cmDlg.addEventListener('click', () => { state.contentMode='dialogOnly'; setSeg(cmDlg,true,[cmSrt]); saveState(); safeRenderAll() })
-    modeN.addEventListener('click', () => { state.splitMode='nPartsChars'; setSeg(modeN,true,[modeMax,modeBlocks]); saveState(); safeRenderAll() })
-    modeMax.addEventListener('click', () => { state.splitMode='maxChars'; setSeg(modeMax,true,[modeN,modeBlocks]); saveState(); safeRenderAll() })
-    modeBlocks.addEventListener('click', () => { state.splitMode='nPartsBlocks'; setSeg(modeBlocks,true,[modeN,modeMax]); saveState(); safeRenderAll() })
-    partsEl.addEventListener('change', () => { state.parts=Math.max(1,parseInt(partsEl.value||'1',10)); saveState(); safeRenderAll() })
-    maxCharsEl.addEventListener('change', () => { state.maxChars=Math.max(1,parseInt(maxCharsEl.value||'1',10)); saveState(); safeRenderAll() })
-    reindexEl.addEventListener('change', () => { state.reindex=reindexEl.checked; saveState(); safeRenderAll() })
-    eolEl.addEventListener('change', () => { state.lineEnding=eolEl.value; saveState(); safeRenderAll() })
-    prefixEl.addEventListener('input', () => { state.prefix=prefixEl.value; saveState() })
-    padlenEl.addEventListener('change', () => { state.padLen=Math.max(1,parseInt(padlenEl.value||'2',10)); saveState() })
-    copyAll.addEventListener('click', copyAllAction)
-    copyAll2.addEventListener('click', copyAllAction)
-    zipAll.addEventListener('click', zipAllAction)
-    zipAll2.addEventListener('click', zipAllAction)
-    themeBtn.addEventListener('click', () => { state.theme = state.theme==='dark' ? 'light' : 'dark'; applyStateToUI(); saveState(); safeRenderAll() })
-
-    // File + DnD
-    fileEl.addEventListener('change', async e => {
-      const f = e.target.files?.[0]; if (!f) return
-      state.raw = await readFileWithEncoding(f, state.enc); fileNameEl.textContent = f.name; saveState(); safeRenderAll()
-    })
-    dropEl.addEventListener('dragover', e => { e.preventDefault(); dropEl.classList.add('drag') })
-    dropEl.addEventListener('dragleave', e => { e.preventDefault(); dropEl.classList.remove('drag') })
-    dropEl.addEventListener('drop', async e => {
-      e.preventDefault(); dropEl.classList.remove('drag')
-      const f = e.dataTransfer?.files?.[0]; if (!f) return
-      state.raw = await readFileWithEncoding(f, state.enc); fileNameEl.textContent = f.name; saveState(); safeRenderAll()
-    })
-    dropEl.addEventListener('keydown', e => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileEl.click() }
-    })
-    fetchBtn.addEventListener('click', async () => {
-      const url = urlEl.value.trim(); if (!url) return
-      await importFromURL(url)
-    })
-
-    // ======= UTIL INTI =======
-    const charLen = s => [...s].length
-    const detectEOL = s => s.includes('\r\n') ? '\r\n' : '\n'
-    const timeRe = /\b(\d{1,2}):(\d{2}):(\d{2})[.,](\d{3})\s*-->\s*(\d{1,2}):(\d{2}):(\d{2})[.,](\d{3})\b/
-    const sanitizePrefix = s => (s || 'bagian').replace(/[^\w\-]+/g, '-').replace(/-+/g,'-').replace(/^[-_]+|[-_]+$/g,'') || 'bagian'
-
-    function tokenizeSrtRaw(raw) {
-      const parts = raw.split(/(\r?\n\r?\n+)/)
-      const items = []
-      for (let i=0;i<parts.length;i+=2){
-        const content = parts[i] ?? ''
-        const sep = parts[i+1] ?? ''
-        if (content.length===0 && sep.length===0) continue
-        items.push({content, sep})
+    // ======================== GLOBAL STATE ========================
+    const AppState = {
+      ui: {
+        theme: localStorage.getItem('theme') || 'light',
+        activeTab: 'sync',
+        previewFilter: 'all'
+      },
+      sync: {
+        original: { raw: '', blocks: [] },
+        translation: { raw: '', blocks: [] },
+        analysis: null,
+        preview: null,
+        result: null
+      },
+      split: {
+        raw: '',
+        contentMode: 'srtFull',
+        splitMode: 'nPartsChars',
+        parts: 10,
+        maxChars: 8000,
+        reindex: false,
+        lineEnding: 'preserve',
+        prefix: 'part',
+        padLen: 2,
+        results: []
+      },
+      merge: {
+        files: [],
+        result: null,
+        reindex: true,
+        sort: true,
+        removeDuplicates: false
+      },
+      validation: {
+        raw: '',
+        blocks: [],
+        issues: [],
+        fixed: null
+      },
+      translate: {
+        source: '',
+        target: '',
+        result: null
       }
-      const eol = detectEOL(raw)
-      return { items, eol }
-    }
-    function joinItems(items, includeTrailingSep=false) {
-      if (!items.length) return ''
-      let out = ''
-      for (let i=0;i<items.length;i++){
-        const it = items[i], last = i===items.length-1
-        out += it.content
-        if (!last) out += it.sep
-        else if (includeTrailingSep) out += it.sep
-      }
-      return out
-    }
-    function itemLen(it){ return charLen(it.content)+charLen(it.sep) }
-    function totalLen(items){ return items.reduce((a,b)=>a+itemLen(b),0) }
-    function convertEOL(s, to, preferred){
-      if (to==='preserve') return s
-      const target = to==='lf' ? '\n' : '\r\n'
-      const lf = s.replace(/\r\n/g,'\n')
-      return lf.replace(/\n/g,target)
-    }
-    function toMs(h,m,s,ms){ return parseInt(h)*3600000 + parseInt(m)*60000 + parseInt(s)*1000 + parseInt(ms) }
-    function parseBlockMeta(block){
-      const m = block.match(timeRe)
-      if (!m) return { startMs: undefined, endMs: undefined }
-      return { startMs: toMs(m[1],m[2],m[3],m[4]), endMs: toMs(m[5],m[6],m[7],m[8]) }
-    }
-    function formatMs(ms){
-      if (ms==null) return ''
-      const hh = Math.floor(ms/3600000), mm = Math.floor((ms%3600000)/60000), ss = Math.floor((ms%60000)/1000), mmm = ms%1000
-      const pad=(n,w=2)=>String(n).padStart(w,'0')
-      return `${pad(hh)}:${pad(mm)}:${pad(ss)},${pad(mmm,3)}`
-    }
-    function reindexItems(items,start=1){
-      let idx=start
-      return items.map((it,i)=>{
-        let content = it.content
-        const hasBOM = i===0 && content.charCodeAt(0)===0xfeff
-        if (hasBOM) content = content.slice(1)
-        const eol = content.includes('\r\n')?'\r\n':'\n'
-        const lines = content.split(/\r?\n/)
-        let first=0; while(first<lines.length && lines[first].trim()==='') first++
-        if (first<lines.length){
-          const m = lines[first].match(/^(\s*)\d+(\s*)$/)
-          if (m){ lines[first] = `${m[1]}${idx}${m[2]}`; idx++
-            let rebuilt = lines.join(eol); if (hasBOM) rebuilt = '\ufeff'+rebuilt
-            return {content:rebuilt, sep:it.sep}
+    };
+    
+    // DOM Helper
+    const $ = s => document.querySelector(s);
+    const $$ = s => document.querySelectorAll(s);
+    
+    // Initialize Application
+    document.addEventListener('DOMContentLoaded', () => {
+      initializeApp();
+      setupEventListeners();
+      applyTheme();
+    });
+    
+    // ======================== FIXED SRT PARSER CLASS ========================
+    class SRTParser {
+      static parse(text) {
+        const blocks = [];
+        const lines = text.split(/\r?\n/);
+        let currentBlock = null;
+        let state = 'index';
+        
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i].trim();
+          
+          // Empty line = end of block
+          if (!line && currentBlock && currentBlock.text) {
+            blocks.push(currentBlock);
+            currentBlock = null;
+            state = 'index';
+            continue;
           }
-        }
-        if (hasBOM) content = '\ufeff'+content
-        return {content, sep:it.sep}
-      })
-    }
-    function extractDialogText(raw){
-      const lines = raw.split(/\r?\n/), out=[]
-      for(const line of lines){
-        const t=line.trim()
-        if (!t){ out.push(''); continue }
-        if (/^\d+$/.test(t)) continue
-        if (timeRe.test(t)) continue
-        out.push(line)
-      }
-      return out.join('\n').replace(/\n{3,}/g,'\n\n')
-    }
-    function countStats(text){
-      const chars = charLen(text), lines = text.split(/\r?\n/).length, words = (text.match(/[^\s]+/g)||[]).length
-      return { chars, lines, words }
-    }
-    function validateSrt(items){
-      const warns=[]
-      items.forEach((it,i)=>{
-        const lines = it.content.split(/\r?\n/)
-        let first=0; while(first<lines.length && lines[first].trim()==='') first++
-        if (first>=lines.length){ warns.push({block:i+1,msg:'Blok kosong'}); return }
-        if (!/^\s*\d+\s*$/.test(lines[first])) warns.push({block:i+1,msg:'Baris indeks tidak valid'})
-        const timeLine = lines[first+1]
-        if (!timeLine || !timeRe.test(timeLine)) warns.push({block:i+1,msg:'Baris timestamp tidak valid'})
-        else {
-          const m = timeLine.match(timeRe)
-          const s = toMs(m[1],m[2],m[3],m[4]), e=toMs(m[5],m[6],m[7],m[8])
-          if (e<s) warns.push({block:i+1,msg:'End time < start time'})
-        }
-      })
-      return warns
-    }
-
-    // Splitters (tanpa memotong blok SRT)
-    function splitRawIntoNParts(items, parts){
-      parts = Math.max(1, parts)
-      if (!items.length) return Array.from({length:parts},()=>[])
-      const total = totalLen(items)
-      const target = Math.floor(total/parts)
-      const buckets=[]; let i=0
-      for(let p=0;p<parts;p++){
-        const bucket=[]; let acc=0
-        if (p===parts-1){ while(i<items.length) bucket.push(items[i++]) }
-        else{
-          while(i<items.length){
-            const next = itemLen(items[i])
-            if (acc===0 || (acc+next)<=target){ bucket.push(items[i++]); acc+=next }
-            else break
+          
+          // Block index
+          if (state === 'index' && /^\d+$/.test(line)) {
+            currentBlock = {
+              index: parseInt(line),
+              timeCode: '',
+              text: '',
+              startTime: '',
+              endTime: '',
+              startMs: 0,
+              endMs: 0
+            };
+            state = 'time';
           }
-        }
-        buckets.push(bucket)
-      }
-      return buckets
-    }
-    function splitRawByMaxChars(items, maxChars){
-      maxChars = Math.max(1, maxChars)
-      const buckets=[]; let bucket=[], acc=0
-      const push=()=>{ buckets.push(bucket); bucket=[]; acc=0 }
-      for(const it of items){
-        const len=itemLen(it)
-        if (acc===0 && len>maxChars){ buckets.push([it]); continue }
-        if (acc+len<=maxChars){ bucket.push(it); acc+=len }
-        else { push(); bucket.push(it); acc=len }
-      }
-      if (bucket.length) push()
-      return buckets
-    }
-    function splitRawByBlockCount(items, parts){
-      parts = Math.max(1, parts)
-      const n = items.length
-      const base = Math.floor(n/parts)
-      const rem = n%parts
-      const buckets=[]
-      let i=0
-      for(let p=0;p<parts;p++){
-        const take = base + (p===parts-1 ? rem : 0)
-        buckets.push(items.slice(i,i+take)); i+=take
-      }
-      return buckets
-    }
-    // Dialog-only
-    function splitTextIntoNParts(text, parts){
-      parts = Math.max(1, parts)
-      const arr=[...text], total=arr.length
-      const base=Math.floor(total/parts), rem=total%parts
-      const out=[]; let idx=0
-      for(let i=0;i<parts;i++){ const len=base+(i===parts-1?rem:0); out.push(arr.slice(idx,idx+len).join('')); idx+=len }
-      return out
-    }
-    function splitTextByMaxChars(text, maxChars){
-      maxChars=Math.max(1,maxChars)
-      const arr=[...text], out=[]
-      for(let i=0;i<arr.length;i+=maxChars) out.push(arr.slice(i,i+maxChars).join(''))
-      return out
-    }
-
-    async function readFileWithEncoding(file, enc){
-      const buf = await file.arrayBuffer()
-      return decodeBuffer(buf, enc)
-    }
-    async function importFromURL(url){
-      try{
-        const res = await fetch(url, { mode: 'cors' })
-        if (!res.ok) throw new Error('Gagal fetch: ' + res.status)
-        const buf = await res.arrayBuffer()
-        state.raw = decodeBuffer(buf, state.enc)
-        saveState(); safeRenderAll(); toast('Berhasil ambil dari URL')
-      } catch (e){
-        console.error(e)
-        toast('Gagal ambil dari URL (CORS atau URL salah)')
-      }
-    }
-    function decodeBuffer(buf, enc){
-      if (enc==='auto'){
-        const b = new Uint8Array(buf)
-        if (b.length>=3 && b[0]===0xef && b[1]===0xbb && b[2]===0xbf) return new TextDecoder('utf-8').decode(buf)
-        if (b.length>=2 && b[0]===0xff && b[1]===0xfe) return new TextDecoder('utf-16le').decode(buf)
-        if (b.length>=2 && b[0]===0xfe && b[1]===0xff) return new TextDecoder('utf-16be').decode(buf)
-        try { return new TextDecoder('utf-8',{fatal:false}).decode(buf) } catch { return new TextDecoder().decode(buf) }
-      } else {
-        try { return new TextDecoder(enc,{fatal:false}).decode(buf) } catch { return new TextDecoder().decode(buf) }
-      }
-    }
-    function toast(msg){
-      const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg
-      toastRoot.appendChild(el); setTimeout(()=>el.remove(),1400)
-    }
-
-    // ======= RENDER (dengan guard) =======
-    function safeRenderAll(){
-      try { renderAll() }
-      catch (e) { console.error(e); toast('Terjadi error saat render. Cek konsol.'); }
-    }
-    function renderAll(){
-      renderStatsAndWarnings()
-      const { chunks, info, meta, eolOut, blocksCount } = computeResults()
-      infoText.textContent = info
-      renderNote(blocksCount)
-      renderSummary(meta)
-      renderChart(meta)
-      renderResults(chunks, meta, eolOut)
-    }
-    function renderNote(blocksCount){
-      noteText.textContent = ''
-      if (state.contentMode === 'srtFull' && (state.splitMode === 'nPartsChars' || state.splitMode === 'nPartsBlocks')) {
-        if (state.parts > Math.max(1, blocksCount)) {
-          noteText.textContent = 'Catatan: N bagian melebihi jumlah blok. Beberapa bagian akan kosong (ini normal).'
-        }
-      }
-    }
-    function renderStatsAndWarnings(){
-      const raw = state.raw || ''
-      if (!raw.trim()){
-        chipChars.textContent = '0 char'; chipWords.textContent = '0 kata'; chipLines.textContent = '0 baris'; chipBlocks.textContent = '0 blok'
-        warnBox.classList.add('hidden'); warnsEl.textContent = ''; infoText.textContent = 'Siap memproses.'; return
-      }
-      if (state.contentMode==='srtFull'){
-        const { items } = tokenizeSrtRaw(raw)
-        const fullText = joinItems(items, true)
-        const s = countStats(fullText)
-        chipChars.textContent = s.chars + ' char'
-        chipWords.textContent = s.words + ' kata'
-        chipLines.textContent = s.lines + ' baris'
-        chipBlocks.textContent = items.length + ' blok'
-        const warns = validateSrt(items)
-        if (warns.length){
-          warnBox.classList.remove('hidden')
-          warnsEl.textContent = warns.slice(0,5).map(w => `Blok ${w.block}: ${w.msg}`).join(' • ') + (warns.length>5 ? ' • ...' : '')
-        } else { warnBox.classList.add('hidden'); warnsEl.textContent='' }
-      } else {
-        const text = extractDialogText(raw)
-        const s = countStats(text)
-        chipChars.textContent = s.chars + ' char'
-        chipWords.textContent = s.words + ' kata'
-        chipLines.textContent = s.lines + ' baris'
-        chipBlocks.textContent = (text.split(/\r?\n\r?\n+/).filter(Boolean).length) + ' paragraf'
-        warnBox.classList.add('hidden'); warnsEl.textContent=''
-      }
-    }
-    function computeResults(){
-      const raw = state.raw || ''
-      let chunks=[], info='', meta=[], eolOut='\n', blocksCount=0
-      if (!raw.trim()) return { chunks, info, meta, eolOut, blocksCount }
-      if (state.contentMode==='srtFull'){
-        const { items } = tokenizeSrtRaw(raw)
-        blocksCount = items.length
-        const fullText = joinItems(items, true)
-        const totalChars = charLen(fullText)
-        let groups=[]
-        if (state.splitMode==='nPartsChars') groups = splitRawIntoNParts(items, state.parts)
-        else if (state.splitMode==='maxChars') groups = splitRawByMaxChars(items, state.maxChars)
-        else groups = splitRawByBlockCount(items, state.parts)
-        const groupsAfter = state.reindex ? groups.map(g=>reindexItems(g,1)) : groups
-        const chunksRaw = groupsAfter.map(g=>joinItems(g,false))
-        eolOut = state.lineEnding==='preserve' ? (detectEOL(fullText)) : (state.lineEnding==='lf' ? '\n' : '\r\n')
-        chunks = chunksRaw.map(c=>convertEOL(c, state.lineEnding, eolOut))
-        meta = groups.map(g=>{
-          const chars = charLen(joinItems(g,false)); const blocks = g.length
-          let start, end
-          for (const it of g){ const m=parseBlockMeta(it.content); if (m.startMs!=null){ start=formatMs(m.startMs); break } }
-          for (let i=g.length-1;i>=0;i--){ const m=parseBlockMeta(g[i].content); if (m.endMs!=null){ end=formatMs(m.endMs); break } }
-          return { chars, blocks, start, end }
-        })
-        if (state.splitMode==='nPartsChars'){
-          const base=Math.floor(totalChars/Math.max(1,state.parts)), rem=totalChars%Math.max(1,state.parts)
-          info = `Total ${totalChars} karakter • Target ≈ ${base} + sisa ${rem} (tanpa memotong blok).`
-        } else if (state.splitMode==='maxChars'){
-          info = `Total ${totalChars} karakter • Maks ${state.maxChars} karakter/bagian (blok panjang dibiarkan utuh).`
-        } else {
-          const totalBlocks = items.length, baseB=Math.floor(totalBlocks/Math.max(1,state.parts)), remB=totalBlocks%Math.max(1,state.parts)
-          info = `Total ${totalBlocks} blok • ≈ ${baseB} blok/bagian + sisa ${remB}.`
-        }
-      } else {
-        const text = extractDialogText(raw)
-        if (!text.trim()) return { chunks:[], info:'', meta:[], eolOut:'\n', blocksCount:0 }
-        if (state.splitMode==='nPartsChars') chunks = splitTextIntoNParts(text, state.parts)
-        else if (state.splitMode==='maxChars') chunks = splitTextByMaxChars(text, state.maxChars)
-        else {
-          const blocks = text.split(/\r?\n\r?\n+/).filter(Boolean)
-          const base = Math.floor(blocks.length/Math.max(1,state.parts)), rem = blocks.length%Math.max(1,state.parts)
-          const groups=[]; let i=0
-          for(let p=0;p<state.parts;p++){ const take = base + (p===state.parts-1?rem:0); groups.push(blocks.slice(i,i+take)); i+=take }
-          chunks = groups.map(g=>g.join('\n\n'))
-        }
-        const totalChars = charLen(text), base=Math.floor(totalChars/Math.max(1,state.parts)), rem=totalChars%Math.max(1,state.parts)
-        info = state.splitMode==='maxChars' ? `Total ${totalChars} karakter • Maks ${state.maxChars} karakter/bagian.` : `Total ${totalChars} karakter • Target ≈ ${base} + sisa ${rem}.`
-        meta = chunks.map(c=>({ chars: charLen(c) })); eolOut = '\n'
-      }
-      return { chunks, info, meta, eolOut, blocksCount }
-    }
-    function renderSummary(meta){
-      summaryEl.innerHTML = ''
-      if (!meta || !meta.length){ summaryEl.innerHTML = '<li class="text-slate-600 dark:text-[#9fb0d0]">Belum ada bagian.</li>'; return }
-      meta.forEach((m, i) => {
-        const li = document.createElement('li')
-        li.innerHTML = `<span class="text-slate-900 dark:text-white font-semibold">Bagian ${i+1}</span> • ${m.chars ?? 0} char${m.blocks!=null ? ' • ' + m.blocks + ' blok' : ''}${(m.start||m.end)?' • '+(m.start||'')+' → '+(m.end||''):''}`
-        summaryEl.appendChild(li)
-      })
-    }
-    function renderChart(meta){
-      try {
-        const labels = meta.map((_,i)=>'Bagian '+(i+1))
-        const data = meta.map(m=>m.chars||0)
-        const ctx = chartEl.getContext('2d')
-        if (window._chart) { window._chart.destroy() }
-        if (!data.length) return
-        const isDark = document.documentElement.classList.contains('dark')
-        const gridColor = isDark ? 'rgba(148,163,184,.18)' : 'rgba(15,23,42,.08)'
-        const tickColor = isDark ? '#9fb0d0' : '#334155'
-        window._chart = new Chart(ctx, {
-          type: 'bar',
-          data: { labels, datasets: [{ label: 'Karakter', data, borderRadius: 6, backgroundColor: 'rgba(139,92,246,.55)', hoverBackgroundColor: 'rgba(139,92,246,.8)' }] },
-          options: {
-            responsive: true, plugins: { legend: { display:false } },
-            scales: {
-              x: { grid: { color: gridColor }, ticks: { color: tickColor } },
-              y: { grid: { color: gridColor }, ticks: { color: tickColor } }
+          // Timecode (with auto-fix for format errors)
+          else if (state === 'time' && currentBlock && this.isTimecode(line)) {
+            const parsed = this.parseTimecode(line);
+            if (parsed) {
+              currentBlock.timeCode = parsed.original;
+              currentBlock.startTime = parsed.start;
+              currentBlock.endTime = parsed.end;
+              currentBlock.startMs = parsed.startMs;
+              currentBlock.endMs = parsed.endMs;
+              state = 'text';
             }
           }
-        })
-      } catch (e) {
-        console.error('Chart error', e)
+          // Text content
+          else if (state === 'text' && currentBlock) {
+            if (line) {
+              currentBlock.text += (currentBlock.text ? '\n' : '') + line;
+            }
+          }
+        }
+        
+        // Don't forget last block
+        if (currentBlock && currentBlock.text) {
+          blocks.push(currentBlock);
+        }
+        
+        return blocks;
+      }
+      
+      static isTimecode(line) {
+        // More flexible regex to catch timing with format errors
+        return /\d{1,2}:\d{1,2}:\d{1,2}[,\.]\d{1,3}\s*(?:-->?|—>|->)\s*\d{1,2}:\d{1,2}:\d{1,2}[,\.]\d{1,3}/.test(line);
+      }
+      
+      static parseTimecode(line) {
+        const match = line.match(/(\d{1,2}:\d{1,2}:\d{1,2}[,\.]\d{1,3})\s*(?:-->?|—>|->)\s*(\d{1,2}:\d{1,2}:\d{1,2}[,\.]\d{1,3})/);
+        if (!match) return null;
+        
+        // Auto-fix format errors
+        const fixTimeFormat = (time) => {
+          const parts = time.split(':');
+          if (parts.length !== 3) return time;
+          
+          const hours = parts[0].padStart(2, '0');
+          const minutes = parts[1].padStart(2, '0');
+          
+          const secParts = parts[2].split(/[,\.]/);
+          const seconds = secParts[0].padStart(2, '0');
+          const millis = (secParts[1] || '000').padEnd(3, '0').substring(0, 3);
+          
+          return `${hours}:${minutes}:${seconds},${millis}`;
+        };
+        
+        const startFixed = fixTimeFormat(match[1]);
+        const endFixed = fixTimeFormat(match[2]);
+        
+        return {
+          original: `${startFixed} --> ${endFixed}`,
+          start: startFixed,
+          end: endFixed,
+          startMs: this.timeToMs(startFixed),
+          endMs: this.timeToMs(endFixed)
+        };
+      }
+      
+      static timeToMs(time) {
+        const normalized = time.replace(',', '.');
+        const parts = normalized.split(':');
+        const hours = parseInt(parts[0]) || 0;
+        const minutes = parseInt(parts[1]) || 0;
+        const seconds = parseFloat(parts[2]) || 0;
+        return Math.round((hours * 3600 + minutes * 60 + seconds) * 1000);
+      }
+      
+      static toSRT(blocks) {
+        return blocks.map(block => {
+          return `${block.index}\n${block.timeCode}\n${block.text}`;
+        }).join('\n\n');
       }
     }
-    function renderResults(chunks, meta, eolOut){
-      resultsEl.innerHTML = ''
-      if (!chunks.length) return
-      const pad = (n, w) => String(n).padStart(w, '0')
-      const width = Math.max(state.padLen, String(chunks.length).length)
-      const prefixSafe = sanitizePrefix(state.prefix)
-      chunks.forEach((chunk, i) => {
-        const m = meta[i] || {}
-        const card = document.createElement('div')
-        card.className = 'rounded-2xl p-0 overflow-hidden shadow-elev border border-slate-200 dark:border-[color:rgba(34,48,83,.65)] bg-white/90 dark:bg-black/30'
-        card.innerHTML = `
-          <div class="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-violet-200/50 to-emerald-200/40 dark:from-[rgba(139,92,246,.18)] dark:to-[rgba(34,197,94,.12)] border-b border-slate-200 dark:border-[color:rgba(34,48,83,.6)]">
-            <div class="flex items-center gap-2">
-              <div class="font-bold text-slate-900 dark:text-white">Bagian ${i+1}</div>
-              <div class="text-sm text-slate-600 dark:text-[#9fb0d0]">• ${m.chars||0} char ${m.blocks!=null?`• ${m.blocks} blok`:''} ${(m.start||m.end)?`• ${m.start||''} → ${m.end||''}`:''}</div>
+    
+    // ======================== SIMPLIFIED SYNC ENGINE ========================
+    class SyncEngine {
+      // Simple analysis - just compare blocks by index
+      static analyze(origBlocks, transBlocks) {
+        const origMap = new Map(origBlocks.map(b => [b.index, b]));
+        const analysis = {
+          originalCount: origBlocks.length,
+          translationCount: transBlocks.length,
+          matched: [],
+          unmatched: [],
+          timingIssues: [],
+          statistics: {}
+        };
+        
+        // Check each translation block
+        for (const trans of transBlocks) {
+          const orig = origMap.get(trans.index);
+          
+          if (orig) {
+            const timeDiff = Math.abs(trans.startMs - orig.startMs);
+            const needsUpdate = timeDiff > 1; // 1ms tolerance
+            
+            analysis.matched.push({
+              index: trans.index,
+              needsUpdate: needsUpdate,
+              timeDiff: timeDiff
+            });
+            
+            if (needsUpdate) {
+              analysis.timingIssues.push({
+                index: trans.index,
+                diff: timeDiff
+              });
+            }
+          } else {
+            analysis.unmatched.push({
+              index: trans.index,
+              text: trans.text.substring(0, 50)
+            });
+          }
+        }
+        
+        analysis.statistics = {
+          matchRate: transBlocks.length > 0 ? 
+            (analysis.matched.length / transBlocks.length * 100).toFixed(1) : 0,
+          changesNeeded: analysis.timingIssues.length
+        };
+        
+        return analysis;
+      }
+      
+      // Simple sync - just copy timing from original to translation by index
+      static synchronize(origBlocks, transBlocks) {
+        const origMap = new Map(origBlocks.map(b => [b.index, b]));
+        const syncedBlocks = [];
+        
+        // Process EVERY translation block
+        for (const transBlock of transBlocks) {
+          // Start with complete copy of translation block
+          const syncedBlock = {
+            index: transBlock.index,
+            text: transBlock.text, // PRESERVE TEXT
+            startMs: transBlock.startMs,
+            endMs: transBlock.endMs,
+            startTime: transBlock.startTime,
+            endTime: transBlock.endTime,
+            timeCode: transBlock.timeCode
+          };
+          
+          // Check if there's matching original block by index
+          const matchingOrig = origMap.get(transBlock.index);
+          
+          if (matchingOrig) {
+            // ONLY update timing, keep everything else
+            syncedBlock.startMs = matchingOrig.startMs;
+            syncedBlock.endMs = matchingOrig.endMs;
+            syncedBlock.startTime = matchingOrig.startTime;
+            syncedBlock.endTime = matchingOrig.endTime;
+            syncedBlock.timeCode = matchingOrig.timeCode;
+            syncedBlock.timingUpdated = true;
+          } else {
+            // No match - keep original translation timing
+            syncedBlock.timingUpdated = false;
+          }
+          
+          syncedBlocks.push(syncedBlock);
+        }
+        
+        return syncedBlocks;
+      }
+    }
+    
+    function initializeApp() {
+      // Load settings
+      loadSavedState();
+      updateUIState();
+    }
+    
+    function setupEventListeners() {
+      // Theme toggle
+      $('#themeBtn').addEventListener('click', toggleTheme);
+      
+      // Tab navigation
+      $('#tabSync').addEventListener('click', () => switchTab('sync'));
+      $('#tabSplit').addEventListener('click', () => switchTab('split'));
+      $('#tabMerge').addEventListener('click', () => switchTab('merge'));
+      $('#tabValidate').addEventListener('click', () => switchTab('validate'));
+      $('#tabTranslate').addEventListener('click', () => switchTab('translate'));
+      
+      // Sync events
+      $('#origFile').addEventListener('change', (e) => handleFileSelect(e, 'original'));
+      $('#transFile').addEventListener('change', (e) => handleFileSelect(e, 'translation'));
+      $('#origInput').addEventListener('input', () => handleTextInput('original'));
+      $('#transInput').addEventListener('input', () => handleTextInput('translation'));
+      $('#origClear').addEventListener('click', () => clearInput('original'));
+      $('#transClear').addEventListener('click', () => clearInput('translation'));
+      
+      // Sync action buttons
+      $('#analyzeSyncBtn').addEventListener('click', analyzeSync);
+      $('#previewSyncBtn').addEventListener('click', previewSync);
+      $('#applySyncBtn').addEventListener('click', applySync);
+      $('#downloadSyncBtn').addEventListener('click', downloadSyncResult);
+      
+      // Sync filter buttons
+      $('#filterAll').addEventListener('click', () => setFilter('all'));
+      $('#filterChanged').addEventListener('click', () => setFilter('changed'));
+      $('#filterProblems').addEventListener('click', () => setFilter('problems'));
+      
+      // Setup other sections
+      setupSplitEvents();
+      setupMergeEvents();
+      setupValidationEvents();
+      setupTranslateEvents();
+    }
+    
+    // ======================== SYNC FUNCTIONS ========================
+    async function handleFileSelect(event, type) {
+      const file = event.target.files[0];
+      if (!file) return;
+      
+      try {
+        const content = await readFile(file);
+        
+        if (type === 'original') {
+          AppState.sync.original.raw = content;
+          $('#origInput').value = content;
+          $('#origFileName').textContent = file.name;
+        } else {
+          AppState.sync.translation.raw = content;
+          $('#transInput').value = content;
+          $('#transFileName').textContent = file.name;
+        }
+        
+        processInput(type);
+        showToast(`${type === 'original' ? 'Original' : 'Translation'} file loaded`, 'success');
+      } catch (error) {
+        showToast(`Failed to read file: ${error.message}`, 'error');
+      }
+    }
+    
+    function handleTextInput(type) {
+      if (type === 'original') {
+        AppState.sync.original.raw = $('#origInput').value;
+      } else {
+        AppState.sync.translation.raw = $('#transInput').value;
+      }
+      processInput(type);
+    }
+    
+    function processInput(type) {
+      const state = type === 'original' ? AppState.sync.original : AppState.sync.translation;
+      const text = state.raw;
+      
+      if (!text.trim()) {
+        state.blocks = [];
+      } else {
+        state.blocks = SRTParser.parse(text);
+      }
+      
+      updateStats(type);
+    }
+    
+    function updateStats(type) {
+      if (type === 'original') {
+        $('#origBlocks').textContent = AppState.sync.original.blocks.length;
+        $('#origChars').textContent = AppState.sync.original.raw.length.toLocaleString();
+        
+        if (AppState.sync.original.blocks.length > 0) {
+          const lastBlock = AppState.sync.original.blocks[AppState.sync.original.blocks.length - 1];
+          $('#origDuration').textContent = lastBlock.endTime || '00:00:00';
+        } else {
+          $('#origDuration').textContent = '00:00:00';
+        }
+      } else {
+        $('#transBlocks').textContent = AppState.sync.translation.blocks.length;
+        $('#transChars').textContent = AppState.sync.translation.raw.length.toLocaleString();
+        
+        if (AppState.sync.translation.blocks.length > 0) {
+          const lastBlock = AppState.sync.translation.blocks[AppState.sync.translation.blocks.length - 1];
+          $('#transDuration').textContent = lastBlock.endTime || '00:00:00';
+        } else {
+          $('#transDuration').textContent = '00:00:00';
+        }
+      }
+    }
+    
+    function clearInput(type) {
+      if (type === 'original') {
+        AppState.sync.original = { raw: '', blocks: [] };
+        $('#origInput').value = '';
+        $('#origFileName').textContent = 'No file selected';
+      } else {
+        AppState.sync.translation = { raw: '', blocks: [] };
+        $('#transInput').value = '';
+        $('#transFileName').textContent = 'No file selected';
+      }
+      
+      updateStats(type);
+      showToast(`${type === 'original' ? 'Original' : 'Translation'} cleared`, 'info');
+    }
+    
+    function analyzeSync() {
+      if (AppState.sync.original.blocks.length === 0 || AppState.sync.translation.blocks.length === 0) {
+        showToast('Please load both original and translation files', 'warning');
+        return;
+      }
+      
+      const analysis = SyncEngine.analyze(
+        AppState.sync.original.blocks, 
+        AppState.sync.translation.blocks
+      );
+      
+      AppState.sync.analysis = analysis;
+      renderAnalysis(analysis);
+      showToast('Analysis complete', 'success');
+    }
+    
+    function renderAnalysis(analysis) {
+      $('#syncAnalysisResults').classList.remove('hidden');
+      
+      $('#syncMatchedCount').textContent = analysis.matched.length;
+      $('#syncUnmatchedCount').textContent = analysis.unmatched.length;
+      $('#syncTimingIssues').textContent = analysis.timingIssues.length;
+      $('#syncMatchRate').textContent = analysis.statistics.matchRate + '%';
+      
+      const container = $('#syncDetailedAnalysis');
+      container.innerHTML = `
+        <div class="p-4 rounded-lg bg-blue-100 dark:bg-blue-900/30">
+          <h3 class="font-bold mb-2">Summary</h3>
+          <p>Original has ${analysis.originalCount} blocks</p>
+          <p>Translation has ${analysis.translationCount} blocks</p>
+          <p>${analysis.timingIssues.length} blocks need timing updates</p>
+          <p>${analysis.unmatched.length} blocks have no match (will keep original timing)</p>
+        </div>
+      `;
+    }
+    
+    function previewSync() {
+      if (AppState.sync.original.blocks.length === 0 || AppState.sync.translation.blocks.length === 0) {
+        showToast('Please load both files first', 'warning');
+        return;
+      }
+      
+      const syncedBlocks = SyncEngine.synchronize(
+        AppState.sync.original.blocks,
+        AppState.sync.translation.blocks
+      );
+      
+      AppState.sync.preview = syncedBlocks;
+      renderPreview(syncedBlocks);
+      showToast('Preview generated', 'success');
+    }
+    
+    function renderPreview(syncedBlocks) {
+      $('#syncPreview').classList.remove('hidden');
+      const container = $('#syncComparisonList');
+      container.innerHTML = '';
+      
+      let unchangedCount = 0;
+      let changedCount = 0;
+      let unmatchedCount = 0;
+      
+      const items = [];
+      
+      // Create preview items
+      syncedBlocks.forEach(block => {
+        const transBlock = AppState.sync.translation.blocks.find(b => b.index === block.index);
+        if (!transBlock) return;
+        
+        const hasChange = block.timingUpdated && 
+                         Math.abs(transBlock.startMs - block.startMs) > 1;
+        const isUnmatched = !block.timingUpdated;
+        
+        if (isUnmatched) unmatchedCount++;
+        else if (hasChange) changedCount++;
+        else unchangedCount++;
+        
+        items.push({
+          block,
+          transBlock,
+          hasChange,
+          isUnmatched
+        });
+      });
+      
+      // Summary
+      const summary = document.createElement('div');
+      summary.className = 'p-4 mb-4 bg-slate-100 dark:bg-slate-800 rounded-lg';
+      summary.innerHTML = `
+        <h3 class="font-bold mb-2">Preview Summary</h3>
+        <div class="grid grid-cols-3 gap-3 text-sm">
+          <div class="text-center">
+            <div class="text-2xl font-bold text-gray-600">${unchangedCount}</div>
+            <div class="text-xs">Unchanged</div>
+          </div>
+          <div class="text-center">
+            <div class="text-2xl font-bold text-green-600">${changedCount}</div>
+            <div class="text-xs">Updated</div>
+          </div>
+          <div class="text-center">
+            <div class="text-2xl font-bold text-orange-600">${unmatchedCount}</div>
+            <div class="text-xs">No Match</div>
+          </div>
+        </div>
+      `;
+      container.appendChild(summary);
+      
+      // Render items based on filter
+      items.forEach(item => {
+        if (AppState.ui.previewFilter === 'changed' && !item.hasChange) return;
+        if (AppState.ui.previewFilter === 'problems' && !item.isUnmatched) return;
+        
+        const div = document.createElement('div');
+        div.className = `p-4 rounded-lg border mb-3 ${
+          item.isUnmatched ? 'border-orange-500 bg-orange-50 dark:bg-orange-900/20' :
+          item.hasChange ? 'border-green-500 bg-green-50 dark:bg-green-900/20' :
+          'border-gray-300 bg-gray-50 dark:bg-gray-900/20'
+        }`;
+        
+        div.innerHTML = `
+          <div class="flex items-start justify-between mb-2">
+            <span class="font-bold">Block ${item.block.index}</span>
+            ${item.isUnmatched ? 
+              '<span class="px-2 py-1 bg-orange-500 text-white text-xs rounded">NO MATCH</span>' :
+              item.hasChange ? 
+              '<span class="px-2 py-1 bg-green-500 text-white text-xs rounded">UPDATED</span>' :
+              '<span class="px-2 py-1 bg-gray-500 text-white text-xs rounded">UNCHANGED</span>'
+            }
+          </div>
+          <div class="grid md:grid-cols-2 gap-4 mb-3">
+            <div>
+              <div class="text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Original Timing</div>
+              <div class="font-mono text-sm bg-white dark:bg-slate-800 p-2 rounded">
+                ${item.transBlock.timeCode}
+              </div>
             </div>
-            <div class="flex items-center gap-2">
-              <button class="btn focusable copy">Salin</button>
-              <a class="btn btn-ghost focusable dl" download="${prefixSafe}-${pad(i+1,width)}.${state.contentMode==='srtFull'?'srt':'txt'}">Unduh</a>
+            <div>
+              <div class="text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">New Timing</div>
+              <div class="font-mono text-sm bg-white dark:bg-slate-800 p-2 rounded">
+                ${item.block.timeCode}
+              </div>
             </div>
           </div>
-          <textarea class="mono w-full min-h-[160px] bg-transparent p-3 text-slate-900 dark:text-white" readonly></textarea>
-        `
-        const ta = card.querySelector('textarea'); ta.value = chunk
-        const copyBtn = card.querySelector('.copy'); copyBtn.addEventListener('click', async ()=>{ await navigator.clipboard.writeText(ta.value); toast('Tersalin') })
-        const dl = card.querySelector('.dl'); dl.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(chunk)
-        resultsEl.appendChild(card)
-      })
+          <div class="text-sm text-gray-700 dark:text-gray-300">
+            ${item.block.text.substring(0, 100)}${item.block.text.length > 100 ? '...' : ''}
+          </div>
+        `;
+        
+        container.appendChild(div);
+      });
     }
-    function copyAllAction(){
-      const { chunks, eolOut } = computeResults()
-      if (!chunks.length) return
-      const joiner = eolOut + eolOut + '---' + eolOut + eolOut
-      navigator.clipboard.writeText(chunks.join(joiner))
-      toast('Tersalin semua')
+    
+    function applySync() {
+      if (!AppState.sync.preview) {
+        showToast('Please preview first', 'warning');
+        return;
+      }
+      
+      AppState.sync.result = AppState.sync.preview;
+      const syncedSRT = SRTParser.toSRT(AppState.sync.result);
+      
+      AppState.sync.translation.raw = syncedSRT;
+      $('#transInput').value = syncedSRT;
+      
+      processInput('translation');
+      showToast('Synchronization applied!', 'success');
     }
-    async function zipAllAction(){
-      const { chunks } = computeResults()
-      if (!chunks.length) return
-      const zip = new JSZip()
-      const width = Math.max(state.padLen, String(chunks.length).length)
-      const prefixSafe = sanitizePrefix(state.prefix)
-      chunks.forEach((c,i)=>{
-        const name = `${prefixSafe}-${String(i+1).padStart(width,'0')}.${state.contentMode==='srtFull'?'srt':'txt'}`
-        zip.file(name, c)
-      })
-      const blob = await zip.generateAsync({ type: 'blob' })
-      saveAs(blob, 'srt-split.zip')
+    
+    function downloadSyncResult() {
+      if (!AppState.sync.result) {
+        showToast('Please apply sync first', 'warning');
+        return;
+      }
+      
+      const srtContent = SRTParser.toSRT(AppState.sync.result);
+      const blob = new Blob([srtContent], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'synchronized.srt';
+      a.click();
+      
+      URL.revokeObjectURL(url);
+      showToast('File downloaded', 'success');
     }
+    
+    function setFilter(filter) {
+      AppState.ui.previewFilter = filter;
+      
+      // Update button styles
+      const buttons = {
+        'all': $('#filterAll'),
+        'changed': $('#filterChanged'),
+        'problems': $('#filterProblems')
+      };
+      
+      Object.keys(buttons).forEach(key => {
+        if (key === filter) {
+          buttons[key].className = 'px-4 py-2 rounded-lg bg-purple-500 text-white text-sm';
+        } else {
+          buttons[key].className = 'px-4 py-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 text-sm';
+        }
+      });
+      
+      // Re-render preview if exists
+      if (AppState.sync.preview) {
+        renderPreview(AppState.sync.preview);
+      }
+    }
+    
+    // ======================== SPLIT FUNCTIONS ========================
+    function setupSplitEvents() {
+      // Input events
+      $('#splitInput').addEventListener('input', debounce(() => {
+        AppState.split.raw = $('#splitInput').value;
+        processSplitInput();
+      }, 300));
+      
+      // File handling
+      $('#splitFile').addEventListener('change', handleSplitFileSelect);
+      $('#splitClearBtn').addEventListener('click', clearSplitInput);
+      
+      // Drag and drop
+      setupSplitDragAndDrop();
+      
+      // Mode buttons
+      $('#cmSrt').addEventListener('click', () => {
+        AppState.split.contentMode = 'srtFull';
+        updateSplitModeButtons();
+        processSplitInput();
+      });
+      
+      $('#cmDlg').addEventListener('click', () => {
+        AppState.split.contentMode = 'dialogOnly';
+        updateSplitModeButtons();
+        processSplitInput();
+      });
+      
+      $('#modeN').addEventListener('click', () => {
+        AppState.split.splitMode = 'nPartsChars';
+        updateSplitModeButtons();
+        processSplitInput();
+      });
+      
+      $('#modeMax').addEventListener('click', () => {
+        AppState.split.splitMode = 'maxChars';
+        updateSplitModeButtons();
+        processSplitInput();
+      });
+      
+      $('#modeBlocks').addEventListener('click', () => {
+        AppState.split.splitMode = 'nPartsBlocks';
+        updateSplitModeButtons();
+        processSplitInput();
+      });
+      
+      // Settings
+      $('#parts').addEventListener('change', () => {
+        AppState.split.parts = parseInt($('#parts').value) || 10;
+        processSplitInput();
+      });
+      
+      $('#maxChars').addEventListener('change', () => {
+        AppState.split.maxChars = parseInt($('#maxChars').value) || 8000;
+        processSplitInput();
+      });
+      
+      $('#reindex').addEventListener('change', () => {
+        AppState.split.reindex = $('#reindex').checked;
+        processSplitInput();
+      });
+      
+      $('#eol').addEventListener('change', () => {
+        AppState.split.lineEnding = $('#eol').value;
+        processSplitInput();
+      });
+      
+      $('#prefix').addEventListener('input', () => {
+        AppState.split.prefix = $('#prefix').value;
+      });
+      
+      $('#padlen').addEventListener('change', () => {
+        AppState.split.padLen = parseInt($('#padlen').value) || 2;
+      });
+      
+      // Actions
+      $('#processBtn').addEventListener('click', processSplitInput);
+      $('#copyAll').addEventListener('click', copySplitResults);
+      $('#zipAll').addEventListener('click', downloadSplitZip);
+    }
+    
+    function setupSplitDragAndDrop() {
+      const dropZone = $('#splitDrop');
+      if (!dropZone) return;
+      
+      ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        dropZone.addEventListener(eventName, preventDefaults, false);
+      });
+      
+      function preventDefaults(e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      
+      ['dragenter', 'dragover'].forEach(eventName => {
+        dropZone.addEventListener(eventName, () => {
+          dropZone.classList.add('border-purple-500', 'bg-purple-50', 'dark:bg-purple-900/20');
+        });
+      });
+      
+      ['dragleave', 'drop'].forEach(eventName => {
+        dropZone.addEventListener(eventName, () => {
+          dropZone.classList.remove('border-purple-500', 'bg-purple-50', 'dark:bg-purple-900/20');
+        });
+      });
+      
+      dropZone.addEventListener('drop', handleSplitDrop);
+      dropZone.addEventListener('click', () => $('#splitFile').click());
+    }
+    
+    async function handleSplitFileSelect(e) {
+      const file = e.target.files[0];
+      if (file) {
+        const content = await readFile(file);
+        AppState.split.raw = content;
+        $('#splitInput').value = content;
+        $('#splitFileName').textContent = file.name;
+        processSplitInput();
+        showToast('File loaded successfully', 'success');
+      }
+    }
+    
+    async function handleSplitDrop(e) {
+      const files = e.dataTransfer.files;
+      if (files.length > 0) {
+        const content = await readFile(files[0]);
+        AppState.split.raw = content;
+        $('#splitInput').value = content;
+        $('#splitFileName').textContent = files[0].name;
+        processSplitInput();
+        showToast('File dropped successfully', 'success');
+      }
+    }
+    
+    function clearSplitInput() {
+      AppState.split.raw = '';
+      $('#splitInput').value = '';
+      $('#splitFileName').textContent = 'No file selected';
+      AppState.split.results = [];
+      renderSplitResults([]);
+      updateSplitStats();
+      showToast('Input cleared', 'info');
+    }
+    
+    function processSplitInput() {
+      const text = AppState.split.raw;
+      
+      updateSplitStats();
+      
+      if (!text.trim()) {
+        AppState.split.results = [];
+        renderSplitResults([]);
+        renderSplitChart([]);
+        renderSplitSummary([]);
+        return;
+      }
+      
+      let results = [];
+      
+      if (AppState.split.contentMode === 'srtFull') {
+        results = processSplitSRT(text);
+      } else {
+        results = processSplitDialog(text);
+      }
+      
+      AppState.split.results = results;
+      renderSplitResults(results);
+      renderSplitChart(results);
+      renderSplitSummary(results);
+    }
+    
+    function processSplitSRT(text) {
+      const blocks = SRTParser.parse(text);
+      
+      if (blocks.length === 0) {
+        showToast('No valid SRT blocks found', 'warning');
+        return [];
+      }
+      
+      let groups = [];
+      
+      if (AppState.split.splitMode === 'nPartsChars') {
+        groups = splitByCharCount(blocks, AppState.split.parts);
+      } else if (AppState.split.splitMode === 'maxChars') {
+        groups = splitByMaxChars(blocks, AppState.split.maxChars);
+      } else {
+        groups = splitByBlockCount(blocks, AppState.split.parts);
+      }
+      
+      if (AppState.split.reindex) {
+        groups = groups.map(group => reindexBlocks(group));
+      }
+      
+      return groups.map(group => ({
+        content: SRTParser.toSRT(group),
+        blocks: group.length,
+        chars: group.reduce((sum, b) => sum + b.text.length, 0),
+        startTime: group[0]?.startTime,
+        endTime: group[group.length - 1]?.endTime
+      }));
+    }
+    
+    function processSplitDialog(text) {
+      const dialogText = extractDialog(text);
+      
+      if (!dialogText.trim()) {
+        showToast('No dialog text found', 'warning');
+        return [];
+      }
+      
+      let parts = [];
+      
+      if (AppState.split.splitMode === 'nPartsChars') {
+        const charsPerPart = Math.ceil(dialogText.length / AppState.split.parts);
+        for (let i = 0; i < AppState.split.parts; i++) {
+          const start = i * charsPerPart;
+          const end = Math.min((i + 1) * charsPerPart, dialogText.length);
+          parts.push(dialogText.substring(start, end));
+        }
+      } else if (AppState.split.splitMode === 'maxChars') {
+        for (let i = 0; i < dialogText.length; i += AppState.split.maxChars) {
+          parts.push(dialogText.substring(i, i + AppState.split.maxChars));
+        }
+      } else {
+        const lines = dialogText.split('\n\n');
+        const linesPerPart = Math.ceil(lines.length / AppState.split.parts);
+        for (let i = 0; i < AppState.split.parts; i++) {
+          const start = i * linesPerPart;
+          const end = Math.min((i + 1) * linesPerPart, lines.length);
+          parts.push(lines.slice(start, end).join('\n\n'));
+        }
+      }
+      
+      return parts.map(part => ({
+        content: part,
+        chars: part.length
+      }));
+    }
+    
+    function splitByCharCount(blocks, parts) {
+      const totalChars = blocks.reduce((sum, b) => sum + b.text.length, 0);
+      const charsPerPart = Math.ceil(totalChars / parts);
+      
+      const groups = [];
+      let currentGroup = [];
+      let currentChars = 0;
+      
+      for (const block of blocks) {
+        if (currentChars + block.text.length > charsPerPart && currentGroup.length > 0) {
+          groups.push(currentGroup);
+          currentGroup = [];
+          currentChars = 0;
+        }
+        currentGroup.push(block);
+        currentChars += block.text.length;
+      }
+      
+      if (currentGroup.length > 0) {
+        groups.push(currentGroup);
+      }
+      
+      while (groups.length < parts) {
+        groups.push([]);
+      }
+      
+      return groups.slice(0, parts);
+    }
+    
+    function splitByMaxChars(blocks, maxChars) {
+      const groups = [];
+      let currentGroup = [];
+      let currentChars = 0;
+      
+      for (const block of blocks) {
+        if (currentChars + block.text.length > maxChars && currentGroup.length > 0) {
+          groups.push(currentGroup);
+          currentGroup = [];
+          currentChars = 0;
+        }
+        currentGroup.push(block);
+        currentChars += block.text.length;
+      }
+      
+      if (currentGroup.length > 0) {
+        groups.push(currentGroup);
+      }
+      
+      return groups;
+    }
+    
+    function splitByBlockCount(blocks, parts) {
+      const blocksPerPart = Math.ceil(blocks.length / parts);
+      const groups = [];
+      
+      for (let i = 0; i < parts; i++) {
+        const start = i * blocksPerPart;
+        const end = Math.min((i + 1) * blocksPerPart, blocks.length);
+        groups.push(blocks.slice(start, end));
+      }
+      
+      return groups;
+    }
+    
+    function updateSplitStats() {
+      const text = AppState.split.raw;
+      const chars = text.length;
+      const words = text.split(/\s+/).filter(w => w.length > 0).length;
+      const lines = text.split(/\n/).length;
+      const blocks = SRTParser.parse(text).length;
+      
+      $('#statChars').textContent = chars.toLocaleString();
+      $('#statWords').textContent = words.toLocaleString();
+      $('#statLines').textContent = lines.toLocaleString();
+      $('#statBlocks').textContent = blocks.toLocaleString();
+    }
+    
+    function updateSplitModeButtons() {
+      // Content mode
+      if (AppState.split.contentMode === 'srtFull') {
+        $('#cmSrt').className = 'flex-1 px-4 py-2 rounded-lg bg-purple-500 text-white transition-all';
+        $('#cmDlg').className = 'flex-1 px-4 py-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 hover:border-purple-500 transition-all';
+      } else {
+        $('#cmDlg').className = 'flex-1 px-4 py-2 rounded-lg bg-purple-500 text-white transition-all';
+        $('#cmSrt').className = 'flex-1 px-4 py-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 hover:border-purple-500 transition-all';
+      }
+      
+      // Split mode
+      const modes = ['modeN', 'modeMax', 'modeBlocks'];
+      const activeMode = AppState.split.splitMode === 'nPartsChars' ? 'modeN' : 
+                        AppState.split.splitMode === 'maxChars' ? 'modeMax' : 'modeBlocks';
+      
+      modes.forEach(mode => {
+        if (mode === activeMode) {
+          $(`#${mode}`).className = 'flex-1 px-3 py-2 rounded-lg bg-purple-500 text-white text-sm transition-all';
+        } else {
+          $(`#${mode}`).className = 'flex-1 px-3 py-2 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 text-sm hover:border-purple-500 transition-all';
+        }
+      });
+    }
+    
+    function renderSplitResults(results) {
+      const container = $('#results');
+      container.innerHTML = '';
+      
+      if (results.length === 0) return;
+      
+      results.forEach((result, index) => {
+        const card = document.createElement('div');
+        card.className = 'glass rounded-xl overflow-hidden card-hover animate-slide-up';
+        card.style.animationDelay = `${index * 0.05}s`;
+        
+        const header = document.createElement('div');
+        header.className = 'p-4 bg-gradient-to-r from-purple-500/10 to-pink-500/10 border-b border-white/10';
+        header.innerHTML = `
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold">Part ${index + 1}</h3>
+            <div class="flex gap-2">
+              <button onclick="copySplitPart(${index})" class="px-3 py-1 rounded-lg bg-white/80 dark:bg-slate-800/80 text-sm hover:bg-purple-100 dark:hover:bg-purple-900/30 transition-all">
+                <i class="fas fa-copy mr-1"></i>Copy
+              </button>
+              <button onclick="downloadSplitPart(${index})" class="px-3 py-1 rounded-lg bg-white/80 dark:bg-slate-800/80 text-sm hover:bg-green-100 dark:hover:bg-green-900/30 transition-all">
+                <i class="fas fa-download mr-1"></i>Download
+              </button>
+            </div>
+          </div>
+          <div class="mt-2 text-sm text-slate-600 dark:text-slate-400">
+            ${result.chars} chars
+            ${result.blocks ? ` • ${result.blocks} blocks` : ''}
+            ${result.startTime ? ` • ${result.startTime} → ${result.endTime}` : ''}
+          </div>
+        `;
+        
+        const content = document.createElement('div');
+        content.className = 'p-4';
+        
+        const textarea = document.createElement('textarea');
+        textarea.className = 'w-full h-32 p-3 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 font-mono text-xs resize-none';
+        textarea.value = result.content;
+        textarea.readOnly = true;
+        
+        content.appendChild(textarea);
+        card.appendChild(header);
+        card.appendChild(content);
+        container.appendChild(card);
+      });
+    }
+    
+    function renderSplitChart(results) {
+      const canvas = $('#chart');
+      if (!canvas) return;
+      
+      const ctx = canvas.getContext('2d');
+      
+      if (window.chartInstance) {
+        window.chartInstance.destroy();
+      }
+      
+      if (results.length === 0) return;
+      
+      const labels = results.map((_, i) => `Part ${i + 1}`);
+      const data = results.map(r => r.chars);
+      
+      window.chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'Characters',
+            data: data,
+            backgroundColor: 'rgba(147, 51, 234, 0.5)',
+            borderColor: 'rgba(147, 51, 234, 1)',
+            borderWidth: 2,
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              display: false
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: {
+                color: 'rgba(0, 0, 0, 0.05)'
+              }
+            },
+            x: {
+              grid: {
+                display: false
+              }
+            }
+          }
+        }
+      });
+    }
+    
+    function renderSplitSummary(results) {
+      const container = $('#summary');
+      if (!container) return;
+      
+      container.innerHTML = '';
+      
+      if (results.length === 0) {
+        container.innerHTML = '<p class="text-slate-600 dark:text-slate-400">No results to display</p>';
+        return;
+      }
+      
+      const totalChars = results.reduce((sum, r) => sum + r.chars, 0);
+      const avgChars = Math.round(totalChars / results.length);
+      const minChars = Math.min(...results.map(r => r.chars));
+      const maxChars = Math.max(...results.map(r => r.chars));
+      
+      container.innerHTML = `
+        <div class="space-y-2">
+          <div class="flex justify-between">
+            <span class="text-slate-600 dark:text-slate-400">Total Parts:</span>
+            <span class="font-medium">${results.length}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-600 dark:text-slate-400">Total Characters:</span>
+            <span class="font-medium">${totalChars.toLocaleString()}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-600 dark:text-slate-400">Average:</span>
+            <span class="font-medium">${avgChars.toLocaleString()}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-600 dark:text-slate-400">Min/Max:</span>
+            <span class="font-medium">${minChars} / ${maxChars}</span>
+          </div>
+        </div>
+      `;
+    }
+    
+    window.copySplitPart = function(index) {
+      const result = AppState.split.results[index];
+      if (result) {
+        navigator.clipboard.writeText(result.content);
+        showToast(`Part ${index + 1} copied to clipboard`, 'success');
+      }
+    };
+    
+    window.downloadSplitPart = function(index) {
+      const result = AppState.split.results[index];
+      if (result) {
+        const blob = new Blob([result.content], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${AppState.split.prefix}-${String(index + 1).padStart(AppState.split.padLen, '0')}.${AppState.split.contentMode === 'srtFull' ? 'srt' : 'txt'}`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast(`Part ${index + 1} downloaded`, 'success');
+      }
+    };
+    
+    function copySplitResults() {
+      if (AppState.split.results.length === 0) {
+        showToast('No results to copy', 'warning');
+        return;
+      }
+      
+      const allContent = AppState.split.results.map(r => r.content).join('\n\n---\n\n');
+      navigator.clipboard.writeText(allContent);
+      showToast('All parts copied to clipboard', 'success');
+    }
+    
+    async function downloadSplitZip() {
+      if (AppState.split.results.length === 0) {
+        showToast('No results to download', 'warning');
+        return;
+      }
+      
+      const zip = new JSZip();
+      const ext = AppState.split.contentMode === 'srtFull' ? 'srt' : 'txt';
+      
+      AppState.split.results.forEach((result, index) => {
+        const filename = `${AppState.split.prefix}-${String(index + 1).padStart(AppState.split.padLen, '0')}.${ext}`;
+        zip.file(filename, result.content);
+      });
+      
+      const blob = await zip.generateAsync({ type: 'blob' });
+      saveAs(blob, `${AppState.split.prefix}.zip`);
+      showToast('ZIP file downloaded', 'success');
+    }
+    
+    // ======================== MERGE FUNCTIONS ========================
+    function setupMergeEvents() {
+      $('#mergeFiles').addEventListener('change', handleMergeFilesSelect);
+      $('#mergeClearBtn').addEventListener('click', clearMergeFiles);
+      $('#mergeProcessBtn').addEventListener('click', processMerge);
+      $('#mergeDownloadBtn').addEventListener('click', downloadMergeResult);
+    }
+    
+    async function handleMergeFilesSelect(event) {
+      const files = event.target.files;
+      if (!files || files.length === 0) return;
+      
+      try {
+        AppState.merge.files = [];
+        
+        for (const file of files) {
+          const content = await readFile(file);
+          AppState.merge.files.push({
+            name: file.name,
+            content: content,
+            blocks: SRTParser.parse(content)
+          });
+        }
+        
+        renderMergeFilesList();
+        showToast(`${files.length} file(s) added`, 'success');
+      } catch (error) {
+        showToast(`Failed to read files: ${error.message}`, 'error');
+      }
+    }
+    
+    function renderMergeFilesList() {
+      const container = $('#mergeFilesList');
+      container.innerHTML = '';
+      
+      AppState.merge.files.forEach((file, index) => {
+        const item = document.createElement('div');
+        item.className = 'flex items-center justify-between p-3 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600';
+        item.innerHTML = `
+          <div class="flex items-center gap-3">
+            <i class="fas fa-file-alt text-purple-500"></i>
+            <span class="font-medium">${file.name}</span>
+            <span class="text-sm text-slate-600 dark:text-slate-400">${file.blocks.length} blocks</span>
+          </div>
+          <button onclick="removeMergeFile(${index})" class="px-3 py-1 rounded-lg bg-red-500 text-white text-sm hover:bg-red-600 transition-all">
+            <i class="fas fa-times"></i>
+          </button>
+        `;
+        container.appendChild(item);
+      });
+    }
+    
+    window.removeMergeFile = function(index) {
+      AppState.merge.files.splice(index, 1);
+      renderMergeFilesList();
+      showToast('File removed', 'info');
+    };
+    
+    function clearMergeFiles() {
+      AppState.merge.files = [];
+      renderMergeFilesList();
+      showToast('All files cleared', 'info');
+    }
+    
+    function processMerge() {
+      if (AppState.merge.files.length === 0) {
+        showToast('Please add files to merge', 'warning');
+        return;
+      }
+      
+      showLoading('Merging files...');
+      
+      setTimeout(() => {
+        try {
+          let allBlocks = [];
+          
+          // Collect all blocks
+          AppState.merge.files.forEach(file => {
+            allBlocks = allBlocks.concat(file.blocks);
+          });
+          
+          // Sort by time if enabled
+          if (AppState.merge.sort) {
+            allBlocks.sort((a, b) => a.startMs - b.startMs);
+          }
+          
+          // Remove duplicates if enabled
+          if (AppState.merge.removeDuplicates) {
+            const uniqueBlocks = [];
+            const seenTexts = new Set();
+            
+            allBlocks.forEach(block => {
+              if (!seenTexts.has(block.text.trim())) {
+                seenTexts.add(block.text.trim());
+                uniqueBlocks.push(block);
+              }
+            });
+            
+            allBlocks = uniqueBlocks;
+          }
+          
+          // Reindex if enabled
+          if (AppState.merge.reindex) {
+            allBlocks = reindexBlocks(allBlocks);
+          }
+          
+          // Generate merged SRT
+          const mergedSRT = SRTParser.toSRT(allBlocks);
+          
+          AppState.merge.result = {
+            content: mergedSRT,
+            blocks: allBlocks
+          };
+          
+          $('#mergeOutput').value = mergedSRT;
+          $('#mergeResult').classList.remove('hidden');
+          
+          hideLoading();
+          showToast('Files merged successfully', 'success');
+        } catch (error) {
+          hideLoading();
+          showToast(`Failed to merge files: ${error.message}`, 'error');
+        }
+      }, 500);
+    }
+    
+    function downloadMergeResult() {
+      if (!AppState.merge.result) {
+        showToast('No merged result to download', 'warning');
+        return;
+      }
+      
+      const blob = new Blob([AppState.merge.result.content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'merged.srt';
+      a.click();
+      
+      URL.revokeObjectURL(url);
+      showToast('Merged file downloaded', 'success');
+    }
+    
+    // ======================== VALIDATION FUNCTIONS ========================
+    function setupValidationEvents() {
+      $('#validateFile').addEventListener('change', handleValidateFileSelect);
+      $('#validateClear').addEventListener('click', clearValidateInput);
+      $('#validateBtn').addEventListener('click', validateSRT);
+      $('#autoFixBtn').addEventListener('click', autoFixIssues);
+      $('#downloadFixedBtn').addEventListener('click', downloadFixed);
+    }
+    
+    async function handleValidateFileSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      
+      try {
+        const content = await readFile(file);
+        AppState.validation.raw = content;
+        $('#validateInput').value = content;
+        $('#validateFileName').textContent = file.name;
+        processValidateInput();
+        showToast('File loaded successfully', 'success');
+      } catch (error) {
+        showToast(`Failed to read file: ${error.message}`, 'error');
+      }
+    }
+    
+    function processValidateInput() {
+      const text = AppState.validation.raw;
+      
+      if (!text.trim()) {
+        AppState.validation.blocks = [];
+        AppState.validation.issues = [];
+        return;
+      }
+      
+      AppState.validation.blocks = SRTParser.parse(text);
+    }
+    
+    function clearValidateInput() {
+      AppState.validation.raw = '';
+      AppState.validation.blocks = [];
+      AppState.validation.issues = [];
+      $('#validateInput').value = '';
+      $('#validateFileName').textContent = 'No file selected';
+      $('#validationResults').classList.add('hidden');
+      showToast('Input cleared', 'info');
+    }
+    
+    function validateSRT() {
+      if (AppState.validation.blocks.length === 0) {
+        showToast('Please load an SRT file to validate', 'warning');
+        return;
+      }
+      
+      showLoading('Validating SRT...');
+      
+      setTimeout(() => {
+        try {
+          const issues = [];
+          
+          // Check format validity
+          if ($('#checkFormat').checked) {
+            // Basic format checks are already handled by the parser
+            // This is just a placeholder for more advanced checks
+          }
+          
+          // Check timing issues
+          if ($('#checkTiming').checked) {
+            const minDuration = parseInt($('#minDuration').value) || 500;
+            const maxDuration = parseInt($('#maxDuration').value) || 7000;
+            
+            AppState.validation.blocks.forEach((block, index) => {
+              const duration = block.endMs - block.startMs;
+              
+              if (duration < minDuration) {
+                issues.push({
+                  type: 'warning',
+                  block: index + 1,
+                  message: `Block ${index + 1}: Duration too short (${duration}ms)`
+                });
+              }
+              
+              if (duration > maxDuration) {
+                issues.push({
+                  type: 'warning',
+                  block: index + 1,
+                  message: `Block ${index + 1}: Duration too long (${duration}ms)`
+                });
+              }
+              
+              // Check if end time is before start time
+              if (block.endMs <= block.startMs) {
+                issues.push({
+                  type: 'critical',
+                  block: index + 1,
+                  message: `Block ${index + 1}: End time is before or equal to start time`
+                });
+              }
+            });
+          }
+          
+          // Check for overlaps
+          if ($('#checkOverlaps').checked) {
+            for (let i = 0; i < AppState.validation.blocks.length - 1; i++) {
+              const current = AppState.validation.blocks[i];
+              const next = AppState.validation.blocks[i + 1];
+              
+              if (current.endMs > next.startMs) {
+                const overlap = current.endMs - next.startMs;
+                issues.push({
+                  type: 'warning',
+                  block: i + 1,
+                  message: `Block ${i + 1} overlaps with block ${i + 2} by ${overlap}ms`
+                });
+              }
+            }
+          }
+          
+          // Check reading speed (CPS)
+          if ($('#checkCPS').checked) {
+            const maxCPS = parseInt($('#maxCPS').value) || 20;
+            
+            AppState.validation.blocks.forEach((block, index) => {
+              const duration = (block.endMs - block.startMs) / 1000; // in seconds
+              const cps = block.text.length / duration;
+              
+              if (cps > maxCPS) {
+                issues.push({
+                  type: 'warning',
+                  block: index + 1,
+                  message: `Block ${index + 1}: Reading speed too high (${cps.toFixed(1)} CPS)`
+                });
+              }
+            });
+          }
+          
+          AppState.validation.issues = issues;
+          renderValidationResults(issues);
+          
+          hideLoading();
+          showToast('Validation complete', 'success');
+        } catch (error) {
+          hideLoading();
+          showToast(`Validation failed: ${error.message}`, 'error');
+        }
+      }, 500);
+    }
+    
+    function renderValidationResults(issues) {
+      $('#validationResults').classList.remove('hidden');
+      const container = $('#issuesList');
+      container.innerHTML = '';
+      
+      if (issues.length === 0) {
+        container.innerHTML = `
+          <div class="p-4 rounded-lg bg-green-100 dark:bg-green-900/30 text-center">
+            <i class="fas fa-check-circle text-green-500 text-2xl mb-2"></i>
+            <p class="font-medium">No issues found!</p>
+            <p class="text-sm text-green-600 dark:text-green-400">Your SRT file is valid.</p>
+          </div>
+        `;
+        return;
+      }
+      
+      // Group issues by type
+      const criticalIssues = issues.filter(i => i.type === 'critical');
+      const warningIssues = issues.filter(i => i.type === 'warning');
+      
+      if (criticalIssues.length > 0) {
+        const criticalDiv = document.createElement('div');
+        criticalDiv.className = 'mb-4';
+        criticalDiv.innerHTML = `
+          <h3 class="font-bold text-red-600 dark:text-red-400 mb-2">
+            <i class="fas fa-exclamation-triangle mr-2"></i>Critical Issues (${criticalIssues.length})
+          </h3>
+          <div class="space-y-2">
+            ${criticalIssues.map(issue => `
+              <div class="p-3 rounded-lg bg-red-100 dark:bg-red-900/30">
+                <div class="font-medium text-red-700 dark:text-red-300">Block ${issue.block}</div>
+                <div class="text-sm text-red-600 dark:text-red-400">${issue.message}</div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        container.appendChild(criticalDiv);
+      }
+      
+      if (warningIssues.length > 0) {
+        const warningDiv = document.createElement('div');
+        warningDiv.className = 'mb-4';
+        warningDiv.innerHTML = `
+          <h3 class="font-bold text-yellow-600 dark:text-yellow-400 mb-2">
+            <i class="fas fa-exclamation-circle mr-2"></i>Warnings (${warningIssues.length})
+          </h3>
+          <div class="space-y-2">
+            ${warningIssues.map(issue => `
+              <div class="p-3 rounded-lg bg-yellow-100 dark:bg-yellow-900/30">
+                <div class="font-medium text-yellow-700 dark:text-yellow-300">Block ${issue.block}</div>
+                <div class="text-sm text-yellow-600 dark:text-yellow-400">${issue.message}</div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        container.appendChild(warningDiv);
+      }
+    }
+    
+    function autoFixIssues() {
+      if (AppState.validation.issues.length === 0) {
+        showToast('No issues to fix', 'info');
+        return;
+      }
+      
+      showLoading('Auto-fixing issues...');
+      
+      setTimeout(() => {
+        try {
+          let fixedBlocks = [...AppState.validation.blocks];
+          
+          // Fix timing issues
+          const minDuration = parseInt($('#minDuration').value) || 500;
+          const maxDuration = parseInt($('#maxDuration').value) || 7000;
+          
+          fixedBlocks = fixedBlocks.map((block, index) => {
+            const duration = block.endMs - block.startMs;
+            let newBlock = { ...block };
+            
+            // Fix duration issues
+            if (duration < minDuration) {
+              newBlock.endMs = block.startMs + minDuration;
+              newBlock.endTime = SRTParser.msToTime(newBlock.endMs);
+              newBlock.timeCode = `${newBlock.startTime} --> ${newBlock.endTime}`;
+            } else if (duration > maxDuration) {
+              newBlock.endMs = block.startMs + maxDuration;
+              newBlock.endTime = SRTParser.msToTime(newBlock.endMs);
+              newBlock.timeCode = `${newBlock.startTime} --> ${newBlock.endTime}`;
+            }
+            
+            // Fix end time before start time
+            if (newBlock.endMs <= newBlock.startMs) {
+              newBlock.endMs = newBlock.startMs + 1000;
+              newBlock.endTime = SRTParser.msToTime(newBlock.endMs);
+              newBlock.timeCode = `${newBlock.startTime} --> ${newBlock.endTime}`;
+            }
+            
+            return newBlock;
+          });
+          
+          // Fix overlaps
+          for (let i = 0; i < fixedBlocks.length - 1; i++) {
+            const current = fixedBlocks[i];
+            const next = fixedBlocks[i + 1];
+            
+            if (current.endMs > next.startMs) {
+              // Adjust next block's start time
+              next.startMs = current.endMs;
+              next.startTime = SRTParser.msToTime(next.startMs);
+              
+              // Keep the same duration
+              const duration = next.endMs - next.startMs;
+              next.endMs = next.startMs + duration;
+              next.endTime = SRTParser.msToTime(next.endMs);
+              
+              next.timeCode = `${next.startTime} --> ${next.endTime}`;
+            }
+          }
+          
+          AppState.validation.fixed = {
+            blocks: fixedBlocks,
+            content: SRTParser.toSRT(fixedBlocks)
+          };
+          
+          hideLoading();
+          showToast('Auto-fix complete', 'success');
+        } catch (error) {
+          hideLoading();
+          showToast(`Auto-fix failed: ${error.message}`, 'error');
+        }
+      }, 500);
+    }
+    
+    function downloadFixed() {
+      if (!AppState.validation.fixed) {
+        showToast('No fixed file to download', 'warning');
+        return;
+      }
+      
+      const blob = new Blob([AppState.validation.fixed.content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'fixed.srt';
+      a.click();
+      
+      URL.revokeObjectURL(url);
+      showToast('Fixed file downloaded', 'success');
+    }
+    
+    // ======================== TRANSLATE FUNCTIONS ========================
+    function setupTranslateEvents() {
+      $('#extractTextBtn').addEventListener('click', extractText);
+      $('#applyTranslationBtn').addEventListener('click', applyTranslation);
+      $('#downloadTranslatedBtn').addEventListener('click', downloadTranslated);
+    }
+    
+    function extractText() {
+      const sourceText = $('#translateSource').value;
+      
+      if (!sourceText.trim()) {
+        showToast('Please paste source SRT first', 'warning');
+        return;
+      }
+      
+      try {
+        const blocks = SRTParser.parse(sourceText);
+        const textOnly = blocks.map(block => block.text).join('\n\n');
+        
+        $('#translateTarget').value = textOnly;
+        showToast('Text extracted successfully', 'success');
+      } catch (error) {
+        showToast(`Failed to extract text: ${error.message}`, 'error');
+      }
+    }
+    
+    function applyTranslation() {
+      const sourceText = $('#translateSource').value;
+      const translatedText = $('#translateTarget').value;
+      
+      if (!sourceText.trim() || !translatedText.trim()) {
+        showToast('Please provide both source and translation', 'warning');
+        return;
+      }
+      
+      try {
+        const sourceBlocks = SRTParser.parse(sourceText);
+        const translatedLines = translatedText.split('\n\n');
+        
+        if (sourceBlocks.length !== translatedLines.length) {
+          showToast(`Warning: Block count mismatch (${sourceBlocks.length} vs ${translatedLines.length})`, 'warning');
+        }
+        
+        const translatedBlocks = sourceBlocks.map((block, index) => {
+          return {
+            ...block,
+            text: translatedLines[index] || block.text
+          };
+        });
+        
+        const translatedSRT = SRTParser.toSRT(translatedBlocks);
+        
+        AppState.translate.result = {
+          content: translatedSRT,
+          blocks: translatedBlocks
+        };
+        
+        showToast('Translation applied successfully', 'success');
+      } catch (error) {
+        showToast(`Failed to apply translation: ${error.message}`, 'error');
+      }
+    }
+    
+    function downloadTranslated() {
+      if (!AppState.translate.result) {
+        showToast('No translated result to download', 'warning');
+        return;
+      }
+      
+      const blob = new Blob([AppState.translate.result.content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'translated.srt';
+      a.click();
+      
+      URL.revokeObjectURL(url);
+      showToast('Translated file downloaded', 'success');
+    }
+    
+    // ======================== SHARED UTILITIES ========================
+    function reindexBlocks(blocks) {
+      return blocks.map((block, index) => ({
+        ...block,
+        index: index + 1
+      }));
+    }
+    
+    function extractDialog(text) {
+      const lines = text.split(/\r?\n/);
+      const dialog = [];
+      
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!/^\d+$/.test(trimmed) && 
+            !/\d{2}:\d{2}:\d{2}[,\.]\d{1,3}\s*--?>\s*\d{2}:\d{2}:\d{2}[,\.]\d{1,3}/.test(trimmed)) {
+          dialog.push(line);
+        }
+      }
+      
+      return dialog.join('\n');
+    }
+    
+    function readFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = e => resolve(e.target.result);
+        reader.onerror = reject;
+        reader.readAsText(file);
+      });
+    }
+    
+    // ======================== UI FUNCTIONS ========================
+    function switchTab(tab) {
+      AppState.ui.activeTab = tab;
+      
+      const tabs = ['sync', 'split', 'merge', 'validate', 'translate'];
+      tabs.forEach(t => {
+        const btn = $(`#tab${t.charAt(0).toUpperCase() + t.slice(1)}`);
+        const section = $(`#${t}Section`);
+        
+        if (t === tab) {
+          btn.className = 'px-6 py-3 rounded-lg bg-purple-500 text-white font-medium transition-all';
+          if (section) section.classList.remove('hidden');
+        } else {
+          btn.className = 'px-6 py-3 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-600 hover:border-purple-500 transition-all';
+          if (section) section.classList.add('hidden');
+        }
+      });
+    }
+    
+    function toggleTheme() {
+      AppState.ui.theme = AppState.ui.theme === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('theme', AppState.ui.theme);
+      applyTheme();
+    }
+    
+    function applyTheme() {
+      document.documentElement.classList.toggle('dark', AppState.ui.theme === 'dark');
+    }
+    
+    function updateUIState() {
+      // Update UI elements based on state
+    }
+    
+    function loadSavedState() {
+      try {
+        const saved = localStorage.getItem('srtMasterState');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          // Load saved state
+        }
+      } catch (e) {
+        console.error('Failed to load state:', e);
+      }
+    }
+    
+    function debounce(func, wait) {
+      let timeout;
+      return function executedFunction(...args) {
+        const later = () => {
+          clearTimeout(timeout);
+          func(...args);
+        };
+        clearTimeout(timeout);
+        timeout = setTimeout(later, wait);
+      };
+    }
+    
+    function showToast(message, type = 'info') {
+      const container = $('#toastContainer');
+      const toast = document.createElement('div');
+      
+      const colors = {
+        info: 'bg-blue-500',
+        success: 'bg-green-500',
+        warning: 'bg-yellow-500',
+        error: 'bg-red-500'
+      };
+      
+      const icons = {
+        info: 'fa-info-circle',
+        success: 'fa-check-circle',
+        warning: 'fa-exclamation-triangle',
+        error: 'fa-times-circle'
+      };
+      
+      toast.className = `${colors[type]} text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-2 animate-slide-up`;
+      toast.innerHTML = `
+        <i class="fas ${icons[type]}"></i>
+        <span>${message}</span>
+      `;
+      
+      container.appendChild(toast);
+      
+      setTimeout(() => {
+        toast.style.animation = 'slideDown 0.3s ease-out';
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+    
+    function showLoading(text = 'Processing...') {
+      $('#loadingOverlay').classList.remove('hidden');
+      $('#loadingText').textContent = text;
+    }
+    
+    function hideLoading() {
+      $('#loadingOverlay').classList.add('hidden');
+    }
+    
+    window.showHelp = function() {
+      $('#helpModal').classList.remove('hidden');
+    };
+    
+    window.closeHelp = function() {
+      $('#helpModal').classList.add('hidden');
+    };
+    
+    // Add msToTime method to SRTParser
+    SRTParser.msToTime = function(ms) {
+      const totalSeconds = ms / 1000;
+      const hours = Math.floor(totalSeconds / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+      
+      // Format with precision 3 digit for milliseconds
+      const msPart = seconds.toFixed(3).split('.')[1];
+      const secPart = Math.floor(seconds).toString().padStart(2, '0');
+      
+      return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${secPart},${msPart}`;
+    };
   </script>
 </body>
 </html>
